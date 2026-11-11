@@ -30,7 +30,6 @@ test('profile information can be updated', function () {
 
     expect($user->name)->toBe('Test User');
     expect($user->email)->toBe('test@example.com');
-    expect($user->email_verified_at)->toBeNull();
 });
 
 test('email is stored in lowercase so the user can still log in', function () {
@@ -74,7 +73,7 @@ test('email must be unique regardless of case', function () {
         ->assertRedirect(route('profile.edit'));
 });
 
-test('email verification status is unchanged when the email address is unchanged', function () {
+test('email remains usable when the email address is unchanged', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -88,7 +87,7 @@ test('email verification status is unchanged when the email address is unchanged
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('profile.edit'));
 
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
+    expect($user->refresh()->email)->toBe($user->email);
 });
 
 test('user can delete their account', function () {

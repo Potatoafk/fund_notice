@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
@@ -20,6 +21,59 @@ test('users can authenticate using the login screen', function () {
 
     $this->assertAuthenticated();
     $response->assertRedirect(route('dashboard', absolute: false));
+});
+
+test('admins can authenticate using the admin login screen', function () {
+    $admin = Admin::factory()->create();
+
+    $this->get(route('admin.login'))->assertOk();
+
+    $response = $this->post(route('admin.login.store'), [
+        'email' => $admin->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertAuthenticatedAs($admin, 'admin');
+    $response->assertRedirect(route('admin.dashboard', absolute: false));
+});
+
+test('users cannot authenticate through the admin login screen', function () {
+    $user = User::factory()->create();
+
+    $this->post(route('admin.login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertGuest();
+});
+
+test('admins can create user accounts', function () {
+    $admin = Admin::factory()->create();
+
+    $response = $this->actingAs($admin, 'admin')->post(route('admin.users.store'), [
+        'name' => 'Created User',
+        'email' => 'created@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $response->assertRedirect();
+    $this->assertDatabaseHas('users', [
+        'name' => 'Created User',
+        'email' => 'created@example.com',
+    ]);
+});
+
+test('regular users cannot create user accounts', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('admin.users.store'), [
+        'name' => 'Created User',
+        'email' => 'created@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertRedirect(route('admin.login'));
 });
 
 test('users with two factor enabled are redirected to two factor challenge', function () {

@@ -229,7 +229,10 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent className="w-56" align="end">
                                 {auth.user && (
-                                    <UserMenuContent user={auth.user} />
+                                    <UserMenuContent
+                                        user={auth.user}
+                                        guard={auth.guard}
+                                    />
                                 )}
                             </DropdownMenuContent>
                         </DropdownMenu>
