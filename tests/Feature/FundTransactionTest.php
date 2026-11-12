@@ -22,6 +22,61 @@ test('authenticated users can view fund transactions and LGSF types', function (
         ->has('transactions', 0));
 });
 
+test('saved transactions only shows pending transactions in queue order', function () {
+    $user = User::factory()->create();
+    $releaseType = ReleaseType::factory()->create([
+        'code' => 'LGSF-FA',
+        'name' => 'LGSF - Financial Assistance',
+    ]);
+    $pendingOlder = FundTransaction::factory()->create([
+        'release_type_id' => $releaseType->id,
+        'status' => 'pending',
+        'created_at' => now()->subMinute(),
+    ]);
+    FundTransaction::factory()->create([
+        'release_type_id' => $releaseType->id,
+        'status' => 'allocated',
+        'created_at' => now()->addMinute(),
+    ]);
+    $pendingNewer = FundTransaction::factory()->create([
+        'release_type_id' => $releaseType->id,
+        'status' => 'pending',
+        'created_at' => now(),
+    ]);
+
+    $response = $this->actingAs($user)->get(route('user.transactions'));
+
+    $response->assertInertia(fn ($page) => $page
+        ->has('transactions', 2)
+        ->where('transactions.0.id', $pendingOlder->id)
+        ->where('transactions.1.id', $pendingNewer->id));
+});
+
+test('authenticated users can view and filter transaction reports by status', function () {
+    $user = User::factory()->create();
+    $releaseType = ReleaseType::factory()->create([
+        'code' => 'LGSF-FA',
+        'name' => 'LGSF - Financial Assistance',
+    ]);
+    FundTransaction::factory()->create([
+        'release_type_id' => $releaseType->id,
+        'status' => 'pending',
+    ]);
+    FundTransaction::factory()->create([
+        'release_type_id' => $releaseType->id,
+        'status' => 'allocated',
+    ]);
+
+    $response = $this->actingAs($user)->get(route('user.reports', ['status' => 'allocated']));
+
+    $response->assertOk();
+    $response->assertInertia(fn ($page) => $page
+        ->component('user/reports')
+        ->where('status', 'allocated')
+        ->has('transactions', 1)
+        ->where('transactions.0.status', 'allocated'));
+});
+
 test('authenticated users can save a fund transaction under an LGSF type', function () {
     $user = User::factory()->create();
     $releaseType = ReleaseType::factory()->create([
@@ -90,7 +145,7 @@ test('users can save allocations at different levels for one transaction', funct
         ],
     );
 
-    $response->assertRedirect(route('user.transactions.allocation.create', $transaction));
+    $response->assertRedirect(route('user.transactions'));
     $this->assertDatabaseCount('fund_allocations', 2);
     $this->assertDatabaseHas('fund_allocations', [
         'fund_transaction_id' => $transaction->id,

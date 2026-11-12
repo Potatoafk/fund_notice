@@ -38,9 +38,8 @@ Route::middleware(['auth:web'])->group(function () {
         return Inertia::render('user/notices');
     })->name('user.notices');
 
-    Route::get('user/reports', function () {
-        return Inertia::render('user/reports');
-    })->name('user.reports');
+    Route::get('user/reports', [FundTransactionController::class, 'reports'])
+        ->name('user.reports');
 });
 
 Route::middleware(['auth:admin'])->group(function () {

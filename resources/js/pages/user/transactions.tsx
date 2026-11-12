@@ -26,6 +26,7 @@ type FundTransaction = {
     amount: string;
     transaction_date: string;
     description: string | null;
+    status: 'pending';
     release_type: ReleaseType;
 };
 

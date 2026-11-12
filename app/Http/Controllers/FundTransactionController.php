@@ -6,6 +6,7 @@ use App\Http\Requests\StoreFundTransactionRequest;
 use App\Models\FundTransaction;
 use App\Models\ReleaseType;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -16,8 +17,10 @@ class FundTransactionController extends Controller
         return Inertia::render('user/transactions', [
             'releaseTypes' => ReleaseType::query()->orderBy('name')->get(['id', 'code', 'name']),
             'transactions' => FundTransaction::query()
+                ->where('status', 'pending')
                 ->with('releaseType:id,code,name')
-                ->latest()
+                ->orderBy('created_at')
+                ->orderBy('id')
                 ->get(),
         ]);
     }
@@ -31,5 +34,21 @@ class FundTransactionController extends Controller
         ]);
 
         return to_route('user.transactions');
+    }
+
+    public function reports(Request $request): Response
+    {
+        $status = $request->string('status')->toString();
+
+        abort_unless($status === '' || in_array($status, ['pending', 'allocated'], true), 422);
+
+        return Inertia::render('user/reports', [
+            'status' => $status,
+            'transactions' => FundTransaction::query()
+                ->with('releaseType:id,code,name')
+                ->when($status !== '', fn ($query) => $query->where('status', $status))
+                ->latest()
+                ->get(),
+        ]);
     }
 }

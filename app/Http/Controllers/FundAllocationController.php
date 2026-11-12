@@ -53,11 +53,13 @@ class FundAllocationController extends Controller
                 ]);
                 $allocation->projects()->createMany($allocationData['projects']);
             }
+
+            $fundTransaction->update(['status' => 'allocated']);
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Fund allocation saved.']);
 
-        return to_route('user.transactions.allocation.create', $fundTransaction);
+        return to_route('user.transactions');
     }
 
     /**

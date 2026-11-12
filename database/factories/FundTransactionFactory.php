@@ -25,6 +25,7 @@ class FundTransactionFactory extends Factory
             'amount' => fake()->randomFloat(2, 1000, 1000000),
             'transaction_date' => fake()->date(),
             'description' => fake()->sentence(),
+            'status' => 'pending',
         ];
     }
 }
