@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Admin;
+use App\Models\Bank;
 use App\Models\ReleaseType;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -34,6 +35,10 @@ class DatabaseSeeder extends Seeder
                 ['code' => $releaseType['code']],
                 ['name' => $releaseType['name']],
             );
+        }
+
+        foreach (['PVB', 'LBP', 'DBP'] as $bankName) {
+            Bank::query()->updateOrCreate(['name' => $bankName]);
         }
 
         Admin::factory()->create([

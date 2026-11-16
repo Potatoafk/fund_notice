@@ -22,6 +22,7 @@ class FundTransactionFactory extends Factory
             'release_type_id' => ReleaseType::factory(),
             'batch' => fake()->bothify('BATCH-####'),
             'fund_number' => fake()->numerify('FUND-#####'),
+            'saro' => fake()->bothify('SARO-########'),
             'amount' => fake()->randomFloat(2, 1000, 1000000),
             'transaction_date' => fake()->date(),
             'description' => fake()->sentence(),

@@ -27,6 +27,7 @@ class StoreFundTransactionRequest extends FormRequest
             'release_type_id' => ['required', 'integer', Rule::exists('release_types', 'id')],
             'batch' => ['required', 'string', 'max:100'],
             'fund_number' => ['required', 'string', 'max:100'],
+            'saro' => ['required', 'string', 'max:100'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01'],
             'transaction_date' => ['required', 'date'],
             'description' => ['nullable', 'string', 'max:2000'],

@@ -13,9 +13,12 @@ type Place = {
     municipality_id?: number;
 };
 type Project = { name?: string; amount?: string };
+type Bank = { id: number; name: string };
 type Allocation = {
     level: 'province' | 'municipality' | 'barangay';
     placeId?: string;
+    bankId?: string;
+    ncaNumber?: string;
     projects: Project[];
 };
 
@@ -30,8 +33,11 @@ type Props = {
     provinces: Place[];
     municipalities: Place[];
     barangays: Place[];
+    banks: Bank[];
     allocations: Array<{
         allocation_level: string;
+        bank_id: number | null;
+        nca: { nca_number: string } | null;
         province_id: number | null;
         municipality_id: number | null;
         barangay_id: number | null;
@@ -47,6 +53,7 @@ export default function ProcessFundTransaction({
     provinces,
     municipalities,
     barangays,
+    banks,
     allocations: savedAllocations,
 }: Props) {
     const [allocations, setAllocations] = useState<Allocation[]>(
@@ -59,6 +66,8 @@ export default function ProcessFundTransaction({
                           allocation.barangay_id ??
                           '',
                   ),
+                  bankId: allocation.bank_id ? String(allocation.bank_id) : '',
+                  ncaNumber: allocation.nca?.nca_number ?? '',
                   projects: allocation.projects,
               }))
             : [{ level: 'province', projects: [{}] }],
@@ -186,6 +195,75 @@ export default function ProcessFundTransaction({
                                         )}
                                     </div>
                                     <div className="mt-4 grid gap-2">
+                                        <Label
+                                            htmlFor={`bank-${allocationIndex}`}
+                                        >
+                                            Bank
+                                        </Label>
+                                        <select
+                                            id={`bank-${allocationIndex}`}
+                                            name={`allocations[${allocationIndex}][bank_id]`}
+                                            value={allocation.bankId ?? ''}
+                                            onChange={(event) =>
+                                                updateAllocation(
+                                                    allocationIndex,
+                                                    {
+                                                        bankId: event.target
+                                                            .value,
+                                                        ncaNumber: '',
+                                                    },
+                                                )
+                                            }
+                                            className={fieldClassName}
+                                            required
+                                        >
+                                            <option value="">
+                                                Select a bank
+                                            </option>
+                                            {banks.map((bank) => (
+                                                <option
+                                                    key={bank.id}
+                                                    value={bank.id}
+                                                >
+                                                    {bank.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <InputError
+                                            message={
+                                                errors[
+                                                    `allocations.${allocationIndex}.bank_id`
+                                                ]
+                                            }
+                                        />
+                                        <Label
+                                            htmlFor={`nca-${allocationIndex}`}
+                                        >
+                                            NCA
+                                        </Label>
+                                        <Input
+                                            id={`nca-${allocationIndex}`}
+                                            name={`allocations[${allocationIndex}][nca_number]`}
+                                            value={allocation.ncaNumber ?? ''}
+                                            onChange={(event) =>
+                                                updateAllocation(
+                                                    allocationIndex,
+                                                    {
+                                                        ncaNumber:
+                                                            event.target.value,
+                                                    },
+                                                )
+                                            }
+                                            placeholder="Enter NCA number"
+                                            required
+                                        />
+                                        <InputError
+                                            message={
+                                                errors[
+                                                    `allocations.${allocationIndex}.nca_number`
+                                                ]
+                                            }
+                                        />
                                         <Label
                                             htmlFor={`allocation-level-${allocationIndex}`}
                                         >

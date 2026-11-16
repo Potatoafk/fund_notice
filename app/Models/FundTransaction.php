@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['release_type_id', 'batch', 'fund_number', 'amount', 'transaction_date', 'description', 'status'])]
+#[Fillable(['release_type_id', 'batch', 'fund_number', 'saro', 'amount', 'transaction_date', 'description', 'status'])]
 #[Hidden([])]
 class FundTransaction extends Model
 {

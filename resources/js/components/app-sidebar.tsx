@@ -3,6 +3,7 @@ import {
     BarChart3,
     Bell,
     BookOpen,
+    ClipboardCheck,
     FileText,
     FolderGit2,
     LayoutGrid,
@@ -35,6 +36,11 @@ const userNavItems: NavItem[] = [
         title: 'Fund Transactions',
         href: '/user/transactions',
         icon: FileText,
+    },
+    {
+        title: 'Processed Transactions',
+        href: '/user/processed-transactions',
+        icon: ClipboardCheck,
     },
     {
         title: 'Generated Notices',

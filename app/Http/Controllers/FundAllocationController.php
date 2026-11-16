@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreFundAllocationRequest;
+use App\Models\Bank;
 use App\Models\Barangay;
 use App\Models\FundTransaction;
 use App\Models\Municipality;
+use App\Models\Nca;
 use App\Models\Province;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +25,9 @@ class FundAllocationController extends Controller
             'provinces' => Province::query()->orderBy('name')->get(['id', 'name']),
             'municipalities' => Municipality::query()->orderBy('name')->get(['id', 'province_id', 'name']),
             'barangays' => Barangay::query()->orderBy('name')->get(['id', 'municipality_id', 'name']),
+            'banks' => Bank::query()->orderBy('name')->get(['id', 'name']),
             'allocations' => $fundTransaction->allocations()
-                ->with(['province:id,name', 'municipality:id,name', 'barangay:id,name', 'projects'])
+                ->with(['province:id,name', 'municipality:id,name', 'barangay:id,name', 'bank:id,name', 'nca:id,nca_number', 'projects'])
                 ->get(),
         ]);
     }
@@ -42,10 +45,18 @@ class FundAllocationController extends Controller
             $fundTransaction->allocations()->delete();
 
             foreach ($validated['allocations'] as $allocationData) {
+                $nca = Nca::query()->firstOrCreate([
+                    'bank_id' => $allocationData['bank_id'],
+                    'batch' => $fundTransaction->batch,
+                    'nca_number' => $allocationData['nca_number'],
+                ]);
                 $allocationAmountCents = collect($allocationData['projects'])
                     ->sum(fn (array $project): int => $this->toCents((string) $project['amount']));
                 $allocation = $fundTransaction->allocations()->create([
                     'allocation_level' => $allocationData['allocation_level'],
+                    'saro' => $fundTransaction->saro,
+                    'bank_id' => $allocationData['bank_id'],
+                    'nca_id' => $nca->id,
                     'province_id' => $allocationData['allocation_level'] === 'province' ? $allocationData['province_id'] : null,
                     'municipality_id' => $allocationData['allocation_level'] === 'municipality' ? $allocationData['municipality_id'] : null,
                     'barangay_id' => $allocationData['allocation_level'] === 'barangay' ? $allocationData['barangay_id'] : null,

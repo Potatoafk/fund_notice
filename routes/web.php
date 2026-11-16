@@ -29,6 +29,14 @@ Route::middleware(['auth:web'])->group(function () {
         ->name('user.transactions');
     Route::post('user/transactions', [FundTransactionController::class, 'store'])
         ->name('user.transactions.store');
+    Route::get('user/transactions/{fundTransaction}', [FundTransactionController::class, 'show'])
+        ->name('user.transactions.show');
+    Route::get('user/transactions/{fundTransaction}/edit', [FundTransactionController::class, 'edit'])
+        ->name('user.transactions.edit');
+    Route::put('user/transactions/{fundTransaction}', [FundTransactionController::class, 'update'])
+        ->name('user.transactions.update');
+    Route::delete('user/transactions/{fundTransaction}', [FundTransactionController::class, 'destroy'])
+        ->name('user.transactions.destroy');
     Route::get('user/transactions/{fundTransaction}/allocation', [FundAllocationController::class, 'create'])
         ->name('user.transactions.allocation.create');
     Route::post('user/transactions/{fundTransaction}/allocation', [FundAllocationController::class, 'store'])
@@ -40,6 +48,8 @@ Route::middleware(['auth:web'])->group(function () {
 
     Route::get('user/reports', [FundTransactionController::class, 'reports'])
         ->name('user.reports');
+    Route::get('user/processed-transactions', [FundTransactionController::class, 'processed'])
+        ->name('user.processed-transactions');
 });
 
 Route::middleware(['auth:admin'])->group(function () {

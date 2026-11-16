@@ -25,6 +25,8 @@ class StoreFundAllocationRequest extends FormRequest
     {
         return [
             'allocations' => ['required', 'array', 'min:1'],
+            'allocations.*.bank_id' => ['required', 'integer', Rule::exists('banks', 'id')],
+            'allocations.*.nca_number' => ['required', 'string', 'max:100'],
             'allocations.*.allocation_level' => [
                 'required',
                 Rule::in(['province', 'municipality', 'barangay']),

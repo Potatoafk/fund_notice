@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['fund_transaction_id', 'allocation_level', 'province_id', 'municipality_id', 'barangay_id', 'amount'])]
+#[Fillable(['fund_transaction_id', 'saro', 'bank_id', 'nca_id', 'allocation_level', 'province_id', 'municipality_id', 'barangay_id', 'amount'])]
 class FundAllocation extends Model
 {
     /** @use HasFactory<FundAllocationFactory> */
@@ -25,6 +25,16 @@ class FundAllocation extends Model
     public function fundTransaction(): BelongsTo
     {
         return $this->belongsTo(FundTransaction::class);
+    }
+
+    public function bank(): BelongsTo
+    {
+        return $this->belongsTo(Bank::class);
+    }
+
+    public function nca(): BelongsTo
+    {
+        return $this->belongsTo(Nca::class);
     }
 
     public function province(): BelongsTo

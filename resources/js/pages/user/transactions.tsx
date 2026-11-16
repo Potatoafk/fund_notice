@@ -23,6 +23,7 @@ type FundTransaction = {
     id: number;
     batch: string;
     fund_number: string;
+    saro: string | null;
     amount: string;
     transaction_date: string;
     description: string | null;
@@ -74,6 +75,7 @@ export default function UserTransactions({
                             resetOnSuccess={[
                                 'batch',
                                 'fund_number',
+                                'saro',
                                 'amount',
                                 'transaction_date',
                                 'description',
@@ -141,6 +143,16 @@ export default function UserTransactions({
                                             required
                                         />
                                         <InputError message={errors.amount} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="saro">SARO</Label>
+                                        <Input
+                                            id="saro"
+                                            name="saro"
+                                            placeholder="Enter SARO number"
+                                            required
+                                        />
+                                        <InputError message={errors.saro} />
                                     </div>
                                     <div className="grid gap-2">
                                         <Label htmlFor="transaction_date">
