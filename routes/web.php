@@ -59,6 +59,13 @@ Route::middleware(['auth:admin'])->group(function () {
         ]);
     })->name('admin.dashboard');
 
+    Route::inertia('admin/users', 'admin/users')->name('admin.users');
+    Route::inertia('admin/transactions', 'admin/transactions')->name('admin.transactions');
+    Route::inertia('admin/processed-transactions', 'admin/processed-transactions')
+        ->name('admin.processed-transactions');
+    Route::inertia('admin/notices', 'admin/notices')->name('admin.notices');
+    Route::inertia('admin/reports', 'admin/reports')->name('admin.reports');
+
     Route::post('admin/users', [UserController::class, 'store'])->name('admin.users.store');
 });
 

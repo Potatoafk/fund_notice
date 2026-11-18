@@ -3,6 +3,7 @@
 use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 test('login screen can be rendered', function () {
@@ -64,6 +65,21 @@ test('admins can create user accounts', function () {
         'email' => 'created@example.com',
     ]);
 });
+
+test('admins can access each administration workspace page', function (string $route, string $component) {
+    $admin = Admin::factory()->create();
+
+    $this->actingAs($admin, 'admin')
+        ->get(route($route))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component($component));
+})->with([
+    ['admin.users', 'admin/users'],
+    ['admin.transactions', 'admin/transactions'],
+    ['admin.processed-transactions', 'admin/processed-transactions'],
+    ['admin.notices', 'admin/notices'],
+    ['admin.reports', 'admin/reports'],
+]);
 
 test('regular users cannot create user accounts', function () {
     $user = User::factory()->create();

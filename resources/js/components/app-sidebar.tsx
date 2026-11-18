@@ -7,6 +7,7 @@ import {
     FileText,
     FolderGit2,
     LayoutGrid,
+    Users,
 } from 'lucide-react';
 import { usePage } from '@inertiajs/react';
 import AppLogo from '@/components/app-logo';
@@ -56,9 +57,34 @@ const userNavItems: NavItem[] = [
 
 const adminNavItems: NavItem[] = [
     {
-        title: 'Admin Dashboard',
+        title: 'Dashboard',
         href: adminDashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'User Accounts',
+        href: '/admin/users',
+        icon: Users,
+    },
+    {
+        title: 'Fund Transactions',
+        href: '/admin/transactions',
+        icon: FileText,
+    },
+    {
+        title: 'Processed Transactions',
+        href: '/admin/processed-transactions',
+        icon: ClipboardCheck,
+    },
+    {
+        title: 'Generated Notices',
+        href: '/admin/notices',
+        icon: Bell,
+    },
+    {
+        title: 'Reports',
+        href: '/admin/reports',
+        icon: BarChart3,
     },
 ];
 
