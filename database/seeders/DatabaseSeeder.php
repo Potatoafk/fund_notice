@@ -34,5 +34,9 @@ class DatabaseSeeder extends Seeder
         );
 
         $this->call(FundNumberSeeder::class);
+        $this->call([
+            ReleaseSeeder::class,
+            ReleaseTypeSeeder::class,
+        ]);
     }
 }

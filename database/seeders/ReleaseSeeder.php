@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Release;
 use Illuminate\Database\Seeder;
 
 class ReleaseSeeder extends Seeder
@@ -11,6 +12,8 @@ class ReleaseSeeder extends Seeder
      */
     public function run(): void
     {
-        //
+        foreach (['LGSF', 'PGF', 'SSNT', 'NTA', 'PCMB'] as $releaseName) {
+            Release::updateOrCreate(['release_name' => $releaseName]);
+        }
     }
 }
