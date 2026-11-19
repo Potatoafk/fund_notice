@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ReleaseController;
+use App\Models\Release;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +23,11 @@ Route::get('dashboard', function (Request $request) {
     }
 
     if (Auth::guard('web')->check()) {
-        return Inertia::render('user/dashboard');
+        return Inertia::render('user/dashboard', [
+            'releases' => Release::query()
+                ->orderBy('release_name')
+                ->get(['id', 'release_name']),
+        ]);
     }
 
     return redirect()->route('login');
@@ -29,8 +35,21 @@ Route::get('dashboard', function (Request $request) {
 
 Route::middleware(['auth:web'])->group(function () {
     Route::get('user/dashboard', function (Request $request) {
-        return Inertia::render('user/dashboard');
+        return Inertia::render('user/dashboard', [
+            'releases' => Release::query()
+                ->orderBy('release_name')
+                ->get(['id', 'release_name']),
+        ]);
     })->name('user.dashboard');
+
+    Route::get('releases/lgsf/types', [ReleaseController::class, 'lgsfTypes'])
+        ->name('releases.lgsf.types');
+    Route::get('releases/lgsf/types/shared/{type}', [ReleaseController::class, 'sharedType'])
+        ->name('releases.lgsf.shared');
+    Route::get('releases/lgsf/types/special/{type}', [ReleaseController::class, 'specialType'])
+        ->name('releases.lgsf.special');
+    Route::get('releases/{releaseName}', [ReleaseController::class, 'show'])
+        ->name('releases.show');
 });
 
 Route::middleware(['auth:admin'])->group(function () {

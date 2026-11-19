@@ -12,7 +12,7 @@ class ReleaseSeeder extends Seeder
      */
     public function run(): void
     {
-        foreach (['LGSF', 'PGF', 'SSNT', 'NTA', 'PCMB'] as $releaseName) {
+        foreach (['LGSF', 'PGF', 'SSNT', 'NTA'] as $releaseName) {
             Release::updateOrCreate(['release_name' => $releaseName]);
         }
     }

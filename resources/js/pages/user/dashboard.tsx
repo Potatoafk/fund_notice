@@ -1,8 +1,15 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Bell, Clock3 } from 'lucide-react';
 import { dashboard } from '@/routes';
 
+type Release = {
+    id: number;
+    release_name: string;
+};
+
 export default function UserDashboard() {
+    const { releases } = usePage<{ releases: Release[] }>().props;
+
     return (
         <>
             <Head title="Dashboard" />
@@ -37,6 +44,48 @@ export default function UserDashboard() {
                             />
                         </button>
                     </div>
+
+                    <section>
+                        <div>
+                            <p className="text-sm font-medium text-primary">
+                                Releases
+                            </p>
+                            <h2 className="mt-1 text-2xl font-semibold">
+                                Select a release
+                            </h2>
+                        </div>
+                        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {releases.map((release) => {
+                                const releaseSlug =
+                                    release.release_name.toLowerCase();
+                                const href =
+                                    release.release_name === 'LGSF'
+                                        ? '/releases/lgsf/types'
+                                        : `/releases/${releaseSlug}`;
+
+                                return (
+                                    <Link
+                                        key={release.id}
+                                        href={href}
+                                        className="group rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50 hover:bg-muted/40"
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <h3 className="text-lg font-semibold">
+                                                {release.release_name}
+                                            </h3>
+                                            <ArrowUpRight
+                                                className="size-5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                                                aria-hidden="true"
+                                            />
+                                        </div>
+                                        <p className="mt-2 text-sm text-muted-foreground">
+                                            Open release
+                                        </p>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    </section>
                     <div className="rounded-xl border border-border bg-card p-6">
                         <Clock3
                             className="size-5 text-primary"

@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Admin;
+use App\Models\Release;
+use App\Models\ReleaseType;
 use App\Models\User;
 
 test('guests are redirected to the login page', function () {
@@ -30,4 +32,47 @@ test('authenticated admins can visit the admin dashboard', function () {
 
     $this->get(route('admin.dashboard'))
         ->assertOk();
+});
+
+test('authenticated users can open the lgsf types page', function () {
+    $user = User::factory()->create();
+    $lgsf = Release::factory()->create(['release_name' => 'LGSF']);
+    ReleaseType::factory()->create([
+        'release_id' => $lgsf->id,
+        'release_type' => 'FA',
+    ]);
+
+    $this->actingAs($user);
+
+    $this->get(route('releases.lgsf.types'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('releases/lgsf/types')
+            ->has('types', 1));
+});
+
+test('lgsf shared and special types use their separate page flows', function () {
+    $user = User::factory()->create();
+    $lgsf = Release::factory()->create(['release_name' => 'LGSF']);
+
+    foreach (['FA', 'FCF'] as $type) {
+        ReleaseType::factory()->create([
+            'release_id' => $lgsf->id,
+            'release_type' => $type,
+        ]);
+    }
+
+    $this->actingAs($user);
+
+    $this->get(route('releases.lgsf.shared', ['type' => 'fa']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('releases/lgsf/shared')
+            ->where('type', 'FA'));
+
+    $this->get(route('releases.lgsf.special', ['type' => 'fcf']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('releases/lgsf/special')
+            ->where('type', 'FCF'));
 });
