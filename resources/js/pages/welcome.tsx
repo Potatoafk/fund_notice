@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight, Check, ShieldCheck, Sparkles } from 'lucide-react';
-import { login as adminLogin } from '@/routes/admin';
+import { dashboard as adminDashboard, login as adminLogin } from '@/routes/admin';
 import { dashboard, login, register } from '@/routes';
 
 const features = [
@@ -23,6 +23,8 @@ const features = [
 
 export default function Welcome() {
     const { auth } = usePage().props;
+    const dashboardHref =
+        auth.guard === 'admin' ? adminDashboard() : dashboard();
 
     return (
         <>
@@ -49,7 +51,7 @@ export default function Welcome() {
                         >
                             {auth.user ? (
                                 <Link
-                                    href={dashboard()}
+                                    href={dashboardHref}
                                     className="rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                 >
                                     Open dashboard
@@ -103,7 +105,7 @@ export default function Welcome() {
                                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                                     <Link
                                         href={
-                                            auth.user ? dashboard() : register()
+                                            auth.user ? dashboardHref : register()
                                         }
                                         className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                     >

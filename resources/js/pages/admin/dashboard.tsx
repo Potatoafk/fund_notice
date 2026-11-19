@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { BarChart3, FileText, Users } from 'lucide-react';
-import { dashboard } from '@/routes';
+import { dashboard } from '@/routes/admin';
 import { store as storeUser } from '@/routes/admin/users';
 import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';

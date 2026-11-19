@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\UserController;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -14,11 +15,19 @@ Route::post('admin/logout', [AuthController::class, 'destroy'])
     ->middleware('auth:admin')
     ->name('admin.logout');
 
-Route::middleware(['auth:web'])->group(function () {
-    Route::get('dashboard', function (Request $request) {
-        return Inertia::render('user/dashboard');
-    })->name('dashboard');
+Route::get('dashboard', function (Request $request) {
+    if (Auth::guard('admin')->check()) {
+        return redirect()->route('admin.dashboard');
+    }
 
+    if (Auth::guard('web')->check()) {
+        return Inertia::render('user/dashboard');
+    }
+
+    return redirect()->route('login');
+})->name('dashboard');
+
+Route::middleware(['auth:web'])->group(function () {
     Route::get('user/dashboard', function (Request $request) {
         return Inertia::render('user/dashboard');
     })->name('user.dashboard');
