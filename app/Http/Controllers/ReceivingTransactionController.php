@@ -12,6 +12,35 @@ use Inertia\Response;
 class ReceivingTransactionController extends Controller
 {
     /**
+     * Display a listing of all receiving transactions.
+     */
+    public function index(): Response
+    {
+        $transactions = ReceivingTransaction::query()
+            ->with(['fundNumber', 'release', 'releaseType', 'bank'])
+            ->latest()
+            ->get()
+            ->map(fn (ReceivingTransaction $t): array => [
+                'id' => $t->id,
+                'batch_number' => $t->batch_number,
+                'fund_number' => $t->fundNumber->fund_number,
+                'release_name' => $t->release->release_name,
+                'release_type' => $t->releaseType?->release_type,
+                'saro_number' => $t->saro_number,
+                'nca_number' => $t->nca_number,
+                'total_amount' => (float) $t->total_amount,
+                'bank_name' => $t->bank->bank_name,
+                'transaction_date' => $t->transaction_date?->format('Y-m-d'),
+                'status' => $t->status,
+                'created_at' => $t->created_at?->format('M d, Y'),
+            ]);
+
+        return Inertia::render('receiving-transactions/index', [
+            'transactions' => $transactions,
+        ]);
+    }
+
+    /**
      * Store a newly created receiving transaction in storage.
      */
     public function store(StoreReceivingTransactionRequest $request): RedirectResponse
@@ -59,5 +88,16 @@ class ReceivingTransactionController extends Controller
                 'created_at' => $receivingTransaction->created_at?->format('M d, Y h:i A'),
             ],
         ]);
+    }
+
+    /**
+     * Remove the specified receiving transaction from storage.
+     */
+    public function destroy(ReceivingTransaction $receivingTransaction): RedirectResponse
+    {
+        $receivingTransaction->delete();
+
+        return redirect()->route('receiving-transactions.index')
+            ->with('flash', ['success' => 'Transaction deleted successfully.']);
     }
 }

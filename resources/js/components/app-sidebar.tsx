@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { BookOpen, FolderGit2, LayoutGrid, ReceiptText } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
+import { index as transactionsIndex } from '@/routes/receiving-transactions';
 import type { NavItem } from '@/types';
 
 const footerNavItems: NavItem[] = [
@@ -32,14 +33,24 @@ const footerNavItems: NavItem[] = [
 
 export function AppSidebar() {
     const { auth } = usePage().props;
-    const dashboardHref =
-        auth.guard === 'admin' ? adminDashboard() : dashboard();
+    const isAdmin = auth.guard === 'admin';
+    const dashboardHref = isAdmin ? adminDashboard() : dashboard();
+
     const mainNavItems: NavItem[] = [
         {
             title: 'Dashboard',
             href: dashboardHref,
             icon: LayoutGrid,
         },
+        ...(!isAdmin
+            ? [
+                  {
+                      title: 'Fund Transactions',
+                      href: transactionsIndex(),
+                      icon: ReceiptText,
+                  },
+              ]
+            : []),
     ];
 
     return (

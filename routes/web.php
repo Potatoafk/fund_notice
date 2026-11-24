@@ -51,10 +51,14 @@ Route::middleware(['auth:web'])->group(function () {
     Route::get('releases/{releaseName}', [ReleaseController::class, 'show'])
         ->name('releases.show');
 
+    Route::get('receiving-transactions', [ReceivingTransactionController::class, 'index'])
+        ->name('receiving-transactions.index');
     Route::post('receiving-transactions', [ReceivingTransactionController::class, 'store'])
         ->name('receiving-transactions.store');
     Route::get('receiving-transactions/{receivingTransaction}', [ReceivingTransactionController::class, 'show'])
         ->name('receiving-transactions.show');
+    Route::delete('receiving-transactions/{receivingTransaction}', [ReceivingTransactionController::class, 'destroy'])
+        ->name('receiving-transactions.destroy');
 });
 
 Route::middleware(['auth:admin'])->group(function () {
