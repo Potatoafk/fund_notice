@@ -37,6 +37,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ReleaseSeeder::class,
             ReleaseTypeSeeder::class,
+            AllocationLevelSeeder::class,
+            ProvinceSeeder::class,
         ]);
     }
 }
