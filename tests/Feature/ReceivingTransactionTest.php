@@ -5,6 +5,7 @@ use App\Models\FundNumber;
 use App\Models\ReceivingTransaction;
 use App\Models\Release;
 use App\Models\ReleaseType;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -19,18 +20,149 @@ test('a receiving transaction belongs to its fund release type and bank', functi
     $bank = Bank::factory()->create(['bank_name' => 'LBP']);
 
     $transaction = ReceivingTransaction::factory()->create([
+        'batch_number' => 'BATCH-2026-01',
         'fund_number_id' => $fundNumber->id,
         'release_id' => $release->id,
         'release_type_id' => $releaseType->id,
+        'saro_number' => 'SARO-2026-0001',
+        'nca_number' => 'NCA-2026-0001',
         'total_amount' => 125000.50,
         'bank_id' => $bank->id,
         'transaction_date' => '2026-11-24',
         'status' => 'Pending',
     ]);
 
+    expect($transaction->batch_number)->toBe('BATCH-2026-01');
     expect($transaction->fundNumber->fund_number)->toBe($fundNumber->fund_number);
     expect($transaction->release->release_name)->toBe('LGSF');
     expect($transaction->releaseType->release_type)->toBe('FA');
+    expect($transaction->saro_number)->toBe('SARO-2026-0001');
+    expect($transaction->nca_number)->toBe('NCA-2026-0001');
     expect($transaction->bank->bank_name)->toBe('LBP');
     expect($transaction->status)->toBe('Pending');
+});
+
+test('lgsf form provides existing fund numbers and banks to the page', function () {
+    $user = User::factory()->create();
+    $release = Release::factory()->create(['release_name' => 'LGSF']);
+    $releaseType = ReleaseType::factory()->create([
+        'release_id' => $release->id,
+        'release_type' => 'FA',
+    ]);
+    FundNumber::factory()->create(['fund_number' => '101-102']);
+    Bank::factory()->create(['bank_name' => 'Land Bank of the Philippines']);
+
+    $this->actingAs($user)
+        ->get(route('releases.lgsf.shared', ['type' => 'fa']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('releases/lgsf/shared')
+            ->where('releaseName', 'LGSF')
+            ->where('type', 'FA')
+            ->has('fundNumbers', 1)
+            ->has('banks', 1)
+            ->has('defaultDate'));
+});
+
+test('users can create a receiving transaction with an existing fund number and are redirected to its page', function () {
+    $user = User::factory()->create();
+    $release = Release::factory()->create(['release_name' => 'LGSF']);
+    $releaseType = ReleaseType::factory()->create([
+        'release_id' => $release->id,
+        'release_type' => 'FA',
+    ]);
+    $existingFund = FundNumber::factory()->create(['fund_number' => '101-102']);
+    $bank = Bank::factory()->create(['bank_name' => 'Land Bank of the Philippines']);
+
+    $response = $this->actingAs($user)->post(route('receiving-transactions.store'), [
+        'batch_number' => 'BATCH-001',
+        'fund_number' => '101-102',
+        'total_amount' => 500000.75,
+        'bank_id' => $bank->id,
+        'transaction_date' => '2026-11-24',
+        'saro_number' => 'SARO-BMB-D-26-0001234',
+        'nca_number' => 'NCA-BMB-D-26-0005678',
+        'release_id' => $release->id,
+        'release_type_id' => $releaseType->id,
+    ]);
+
+    $transaction = ReceivingTransaction::first();
+    expect($transaction)->not->toBeNull();
+    expect($transaction->batch_number)->toBe('BATCH-001');
+    expect($transaction->fund_number_id)->toBe($existingFund->id);
+    expect($transaction->total_amount)->toBe('500000.75');
+    expect($transaction->saro_number)->toBe('SARO-BMB-D-26-0001234');
+    expect($transaction->nca_number)->toBe('NCA-BMB-D-26-0005678');
+    expect($transaction->status)->toBe('Pending');
+
+    $response->assertRedirect(route('receiving-transactions.show', $transaction));
+});
+
+test('users can create a receiving transaction with a new fund number that gets saved to the database', function () {
+    $user = User::factory()->create();
+    $release = Release::factory()->create(['release_name' => 'LGSF']);
+    $releaseType = ReleaseType::factory()->create([
+        'release_id' => $release->id,
+        'release_type' => 'FA',
+    ]);
+    $bank = Bank::factory()->create(['bank_name' => 'Land Bank of the Philippines']);
+
+    expect(FundNumber::where('fund_number', 'NEW-FUND-999')->exists())->toBeFalse();
+
+    $response = $this->actingAs($user)->post(route('receiving-transactions.store'), [
+        'batch_number' => 'BATCH-002',
+        'fund_number' => 'NEW-FUND-999',
+        'total_amount' => 750000.00,
+        'bank_id' => $bank->id,
+        'transaction_date' => '2026-11-24',
+        'saro_number' => 'SARO-2026-9999',
+        'nca_number' => 'NCA-2026-9999',
+        'release_id' => $release->id,
+        'release_type_id' => $releaseType->id,
+    ]);
+
+    $newFund = FundNumber::where('fund_number', 'NEW-FUND-999')->first();
+    expect($newFund)->not->toBeNull();
+
+    $transaction = ReceivingTransaction::where('batch_number', 'BATCH-002')->first();
+    expect($transaction)->not->toBeNull();
+    expect($transaction->fund_number_id)->toBe($newFund->id);
+
+    $response->assertRedirect(route('receiving-transactions.show', $transaction));
+});
+
+test('authenticated users can view the receiving transaction details page', function () {
+    $user = User::factory()->create();
+    $fundNumber = FundNumber::factory()->create(['fund_number' => '101-102']);
+    $release = Release::factory()->create(['release_name' => 'LGSF']);
+    $releaseType = ReleaseType::factory()->create([
+        'release_id' => $release->id,
+        'release_type' => 'FA',
+    ]);
+    $bank = Bank::factory()->create(['bank_name' => 'Land Bank of the Philippines']);
+
+    $transaction = ReceivingTransaction::factory()->create([
+        'batch_number' => 'BATCH-003',
+        'fund_number_id' => $fundNumber->id,
+        'release_id' => $release->id,
+        'release_type_id' => $releaseType->id,
+        'saro_number' => 'SARO-2026-1234',
+        'nca_number' => 'NCA-2026-1234',
+        'total_amount' => 1250000.00,
+        'bank_id' => $bank->id,
+        'transaction_date' => '2026-11-24',
+        'status' => 'Pending',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('receiving-transactions.show', $transaction))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('receiving-transactions/show')
+            ->where('transaction.id', $transaction->id)
+            ->where('transaction.batch_number', 'BATCH-003')
+            ->where('transaction.fund_number', '101-102')
+            ->where('transaction.saro_number', 'SARO-2026-1234')
+            ->where('transaction.nca_number', 'NCA-2026-1234')
+            ->where('transaction.bank_name', 'Land Bank of the Philippines'));
 });

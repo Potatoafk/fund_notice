@@ -15,8 +15,6 @@ type Props = {
     types: ReleaseType[];
 };
 
-const sharedTypes = new Set(['FA', 'GGGP', 'SAFPB', 'SBDB', 'NDRRF']);
-
 export default function LgsfTypes({ release, types }: Props) {
     return (
         <>
@@ -44,14 +42,11 @@ export default function LgsfTypes({ release, types }: Props) {
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {types.map((type) => {
                         const typeSlug = type.name.toLowerCase();
-                        const flow = sharedTypes.has(type.name)
-                            ? 'shared'
-                            : 'special';
 
                         return (
                             <Link
                                 key={type.id}
-                                href={`/releases/lgsf/types/${flow}/${typeSlug}`}
+                                href={`/releases/lgsf/types/${typeSlug}`}
                                 className="group rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50 hover:bg-muted/40"
                             >
                                 <div className="flex items-center justify-between">

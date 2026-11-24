@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ReceivingTransactionController;
 use App\Http\Controllers\ReleaseController;
 use App\Models\Release;
 use App\Models\User;
@@ -44,12 +45,16 @@ Route::middleware(['auth:web'])->group(function () {
 
     Route::get('releases/lgsf/types', [ReleaseController::class, 'lgsfTypes'])
         ->name('releases.lgsf.types');
-    Route::get('releases/lgsf/types/shared/{type}', [ReleaseController::class, 'sharedType'])
+    Route::get('releases/lgsf/types/{type}', [ReleaseController::class, 'sharedType'])
         ->name('releases.lgsf.shared');
-    Route::get('releases/lgsf/types/special/{type}', [ReleaseController::class, 'specialType'])
-        ->name('releases.lgsf.special');
+    Route::get('releases/lgsf/types/shared/{type}', fn (string $type) => redirect()->route('releases.lgsf.shared', ['type' => $type]));
     Route::get('releases/{releaseName}', [ReleaseController::class, 'show'])
         ->name('releases.show');
+
+    Route::post('receiving-transactions', [ReceivingTransactionController::class, 'store'])
+        ->name('receiving-transactions.store');
+    Route::get('receiving-transactions/{receivingTransaction}', [ReceivingTransactionController::class, 'show'])
+        ->name('receiving-transactions.show');
 });
 
 Route::middleware(['auth:admin'])->group(function () {

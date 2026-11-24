@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bank;
+use App\Models\FundNumber;
 use App\Models\Release;
 use App\Models\ReleaseType;
 use Inertia\Inertia;
@@ -43,32 +45,32 @@ class ReleaseController extends Controller
     public function sharedType(string $type): Response
     {
         $releaseType = $this->findLgsfType($type);
-        abort_unless(in_array($releaseType->release_type, ['FA', 'GGGP', 'SAFPB', 'SBDB', 'NDRRF'], true), 404);
+        $release = $releaseType->release;
 
         return Inertia::render('releases/lgsf/shared', [
-            'releaseName' => 'LGSF',
+            'releaseName' => $release->release_name,
             'type' => $releaseType->release_type,
-        ]);
-    }
-
-    public function specialType(string $type): Response
-    {
-        $releaseType = $this->findLgsfType($type);
-        abort_unless(in_array($releaseType->release_type, ['FCF', 'GEF'], true), 404);
-
-        return Inertia::render('releases/lgsf/special', [
-            'releaseName' => 'LGSF',
-            'type' => $releaseType->release_type,
+            'release' => [
+                'id' => $release->id,
+                'name' => $release->release_name,
+            ],
+            'releaseType' => [
+                'id' => $releaseType->id,
+                'name' => $releaseType->release_type,
+            ],
+            'fundNumbers' => FundNumber::query()
+                ->orderBy('fund_number')
+                ->pluck('fund_number'),
+            'banks' => Bank::query()
+                ->orderBy('bank_name')
+                ->get(['id', 'bank_name']),
+            'defaultDate' => now()->toDateString(),
         ]);
     }
 
     private function findLgsfType(string $type): ReleaseType
     {
-        $typeName = strtoupper($type);
-
-        abort_unless(in_array($typeName, ['FA', 'GGGP', 'SAFPB', 'FCF', 'GEF', 'SBDB', 'NDRRF'], true), 404);
-
-        return ReleaseType::where('release_type', $typeName)
+        return ReleaseType::where('release_type', strtoupper($type))
             ->whereHas('release', fn ($query) => $query->where('release_name', 'LGSF'))
             ->firstOrFail();
     }

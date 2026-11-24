@@ -51,7 +51,7 @@ test('authenticated users can open the lgsf types page', function () {
             ->has('types', 1));
 });
 
-test('lgsf shared and special types use their separate page flows', function () {
+test('all lgsf types use the single release form', function () {
     $user = User::factory()->create();
     $lgsf = Release::factory()->create(['release_name' => 'LGSF']);
 
@@ -70,9 +70,12 @@ test('lgsf shared and special types use their separate page flows', function () 
             ->component('releases/lgsf/shared')
             ->where('type', 'FA'));
 
-    $this->get(route('releases.lgsf.special', ['type' => 'fcf']))
+    $this->get(route('releases.lgsf.shared', ['type' => 'fcf']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->component('releases/lgsf/special')
+            ->component('releases/lgsf/shared')
             ->where('type', 'FCF'));
+
+    $this->get('/releases/lgsf/types/special/fcf')
+        ->assertNotFound();
 });

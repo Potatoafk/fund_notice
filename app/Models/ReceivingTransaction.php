@@ -9,9 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
+    'batch_number',
     'fund_number_id',
     'release_id',
     'release_type_id',
+    'saro_number',
+    'nca_number',
     'total_amount',
     'bank_id',
     'transaction_date',
