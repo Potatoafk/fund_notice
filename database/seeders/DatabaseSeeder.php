@@ -39,6 +39,8 @@ class DatabaseSeeder extends Seeder
             ReleaseTypeSeeder::class,
             AllocationLevelSeeder::class,
             ProvinceSeeder::class,
+            BankSeeder::class,
+            BankBranchSeeder::class,
         ]);
     }
 }
