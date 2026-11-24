@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\ReceivingTransactionFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable([
+    'fund_number_id',
+    'release_id',
+    'release_type_id',
+    'total_amount',
+    'bank_id',
+    'transaction_date',
+    'status',
+])]
+class ReceivingTransaction extends Model
+{
+    /** @use HasFactory<ReceivingTransactionFactory> */
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'total_amount' => 'decimal:2',
+            'transaction_date' => 'date',
+        ];
+    }
+
+    public function fundNumber(): BelongsTo
+    {
+        return $this->belongsTo(FundNumber::class);
+    }
+
+    public function release(): BelongsTo
+    {
+        return $this->belongsTo(Release::class);
+    }
+
+    public function releaseType(): BelongsTo
+    {
+        return $this->belongsTo(ReleaseType::class);
+    }
+
+    public function bank(): BelongsTo
+    {
+        return $this->belongsTo(Bank::class);
+    }
+}
