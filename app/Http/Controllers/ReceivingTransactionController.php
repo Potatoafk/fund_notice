@@ -2,10 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreFundAllocationRequest;
 use App\Http\Requests\StoreReceivingTransactionRequest;
+use App\Models\AllottedPlace;
+use App\Models\BankBranch;
+use App\Models\Barangay;
+use App\Models\FundAllocation;
 use App\Models\FundNumber;
+use App\Models\Municipality;
+use App\Models\Province;
 use App\Models\ReceivingTransaction;
+use App\Support\Amount;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -70,7 +80,12 @@ class ReceivingTransactionController extends Controller
      */
     public function show(ReceivingTransaction $receivingTransaction): Response
     {
-        $receivingTransaction->load(['fundNumber', 'release', 'releaseType', 'bank']);
+        $receivingTransaction->load([
+            'fundNumber', 'release', 'releaseType', 'bank',
+            'allocations.places.province', 'allocations.places.municipality',
+            'allocations.places.barangay', 'allocations.places.bankBranch',
+            'allocations.places.projects',
+        ]);
 
         return Inertia::render('receiving-transactions/show', [
             'transaction' => [
@@ -79,7 +94,7 @@ class ReceivingTransactionController extends Controller
                 'fund_number' => $receivingTransaction->fundNumber->fund_number,
                 'release_name' => $receivingTransaction->release->release_name,
                 'release_type' => $receivingTransaction->releaseType?->release_type,
-                'requires_allocation' => ! in_array($receivingTransaction->release->release_name, ['NTA', 'PGF', 'SSNT'], true),
+                'requires_allocation' => $receivingTransaction->requiresAllocation(),
                 'saro_number' => $receivingTransaction->saro_number,
                 'nca_number' => $receivingTransaction->nca_number,
                 'total_amount' => (float) $receivingTransaction->total_amount,
@@ -88,7 +103,112 @@ class ReceivingTransactionController extends Controller
                 'status' => $receivingTransaction->status,
                 'created_at' => $receivingTransaction->created_at?->format('M d, Y h:i A'),
             ],
+            'allocations' => $receivingTransaction->allocations->map(fn (FundAllocation $allocation): array => [
+                'id' => $allocation->id,
+                'total' => $allocation->total_given_amount,
+                'places' => $allocation->places->map(fn (AllottedPlace $place): array => [
+                    'id' => $place->id,
+                    'name' => $place->province?->province_name ?? $place->municipality?->municipality_name ?? $place->barangay?->barangay_name,
+                    'level' => $place->province_id ? 'Province' : ($place->municipality_id ? 'Municipality' : 'Barangay'),
+                    'branch' => $place->bankBranch->branch_name,
+                    'amount' => $place->amount,
+                    'projects' => $place->projects->map(fn ($project): array => [
+                        'id' => $project->id,
+                        'name' => $project->name,
+                        'amount' => $project->amount,
+                    ]),
+                ]),
+            ]),
         ]);
+    }
+
+    public function createAllocation(ReceivingTransaction $receivingTransaction): Response
+    {
+        $receivingTransaction->load(['release', 'bank']);
+        abort_unless($receivingTransaction->requiresAllocation(), 404);
+
+        return Inertia::render('receiving-transactions/allocation', [
+            'transaction' => [
+                'id' => $receivingTransaction->id,
+                'batch_number' => $receivingTransaction->batch_number,
+                'total_amount' => $receivingTransaction->total_amount,
+                'bank_name' => $receivingTransaction->bank->bank_name,
+            ],
+            'branches' => $receivingTransaction->bank->branches()
+                ->orderBy('branch_name')
+                ->get(['id', 'branch_name']),
+            'provinces' => Province::query()->orderBy('province_name')->get(['id', 'province_name']),
+            'municipalities' => Municipality::query()
+                ->whereNotNull('province_id')
+                ->orderBy('municipality_name')
+                ->get(['id', 'province_id', 'municipality_name']),
+            'barangays' => Barangay::query()
+                ->whereNotNull('municipality_id')
+                ->orderBy('barangay_name')
+                ->get(['id', 'municipality_id', 'barangay_name']),
+        ]);
+    }
+
+    public function storeAllocation(StoreFundAllocationRequest $request, ReceivingTransaction $receivingTransaction): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $receivingTransaction): void {
+            $transaction = ReceivingTransaction::query()->with('release')->lockForUpdate()->findOrFail($receivingTransaction->id);
+            abort_unless($transaction->requiresAllocation(), 404);
+
+            $remaining = Amount::toCents($transaction->total_amount);
+            foreach ($transaction->allocations()->cursor() as $existingAllocation) {
+                $remaining -= Amount::toCents($existingAllocation->total_given_amount);
+                if ($remaining < 0) {
+                    throw ValidationException::withMessages(['places' => 'Existing allocations exceed the transaction amount.']);
+                }
+            }
+
+            $total = 0;
+            foreach ($request->validated('places') as $index => $place) {
+                $branch = BankBranch::query()
+                    ->whereKey($place['branchId'])
+                    ->where('bank_id', $transaction->bank_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $branch) {
+                    throw ValidationException::withMessages([
+                        "places.$index.branchId" => 'The branch must belong to the transaction bank.',
+                    ]);
+                }
+
+                $amount = Amount::toCents((string) $place['amount']);
+                if ($amount > $remaining) {
+                    throw ValidationException::withMessages(['places' => 'Place amounts exceed the remaining transaction amount.']);
+                }
+                $remaining -= $amount;
+                $total += $amount;
+            }
+
+            $allocation = $transaction->allocations()->create([
+                'bank_id' => $transaction->bank_id,
+                'allocation_level_id' => null,
+                'total_given_amount' => Amount::fromCents($total),
+            ]);
+
+            foreach ($request->validated('places') as $place) {
+                $allottedPlace = $allocation->places()->create([
+                    'province_id' => $place['level'] === 'Province' ? $place['provinceId'] : null,
+                    'municipality_id' => $place['level'] === 'Municipality' ? $place['municipalityId'] : null,
+                    'barangay_id' => $place['level'] === 'Barangay' ? $place['barangayId'] : null,
+                    'bank_branch_id' => $place['branchId'],
+                    'amount' => $place['amount'],
+                ]);
+                foreach ($place['projects'] as $project) {
+                    $allottedPlace->projects()->create([
+                        'name' => $project['name'],
+                        'amount' => $project['amount'],
+                    ]);
+                }
+            }
+        });
+
+        return redirect()->route('receiving-transactions.show', $receivingTransaction);
     }
 
     /**
@@ -96,6 +216,12 @@ class ReceivingTransactionController extends Controller
      */
     public function destroy(ReceivingTransaction $receivingTransaction): RedirectResponse
     {
+        if ($receivingTransaction->allocations()->exists()) {
+            return back()->withErrors([
+                'transaction' => 'Cannot delete a transaction that has fund allocations.',
+            ]);
+        }
+
         $receivingTransaction->delete();
 
         return redirect()->route('receiving-transactions.index')

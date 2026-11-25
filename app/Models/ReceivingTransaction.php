@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'batch_number',
@@ -33,6 +34,11 @@ class ReceivingTransaction extends Model
         ];
     }
 
+    public function requiresAllocation(): bool
+    {
+        return ! in_array($this->release->release_name, ['NTA', 'PGF', 'SSNT'], true);
+    }
+
     public function fundNumber(): BelongsTo
     {
         return $this->belongsTo(FundNumber::class);
@@ -51,5 +57,10 @@ class ReceivingTransaction extends Model
     public function bank(): BelongsTo
     {
         return $this->belongsTo(Bank::class);
+    }
+
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(FundAllocation::class);
     }
 }

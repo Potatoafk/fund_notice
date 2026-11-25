@@ -1,7 +1,11 @@
 <?php
 
 use App\Models\Bank;
+use App\Models\BankBranch;
+use App\Models\Barangay;
 use App\Models\FundNumber;
+use App\Models\Municipality;
+use App\Models\Province;
 use App\Models\ReceivingTransaction;
 use App\Models\Release;
 use App\Models\ReleaseType;
@@ -9,6 +13,42 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
+
+test('authenticated users can open the allocation form for an LGSF transaction', function () {
+    $release = Release::factory()->create(['release_name' => 'LGSF']);
+    $transaction = ReceivingTransaction::factory()->create(['release_id' => $release->id, 'total_amount' => '1200.50']);
+    $province = Province::factory()->create();
+    $municipality = Municipality::factory()->create(['province_id' => $province->id]);
+    $barangay = Barangay::factory()->create(['municipality_id' => $municipality->id]);
+    $branch = BankBranch::factory()->create(['bank_id' => $transaction->bank_id]);
+    BankBranch::factory()->create();
+
+    $this->get(route('receiving-transactions.allocations.create', $transaction))
+        ->assertRedirect(route('login'));
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('receiving-transactions.allocations.create', $transaction))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('receiving-transactions/allocation')
+            ->where('transaction.id', $transaction->id)
+            ->where('transaction.total_amount', '1200.50')
+            ->where('provinces.0.id', $province->id)
+            ->where('municipalities.0.province_id', $province->id)
+            ->where('barangays.0.municipality_id', $municipality->id)
+            ->where('transaction.bank_name', $transaction->bank->bank_name)
+            ->has('branches', 1)
+            ->where('branches.0.id', $branch->id));
+});
+
+test('direct releases cannot open the allocation form', function (string $name) {
+    $release = Release::factory()->create(['release_name' => $name]);
+    $transaction = ReceivingTransaction::factory()->create(['release_id' => $release->id]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('receiving-transactions.allocations.create', $transaction))
+        ->assertNotFound();
+})->with(['NTA', 'PGF', 'SSNT']);
 
 test('a receiving transaction belongs to its fund release type and bank', function () {
     $fundNumber = FundNumber::factory()->create();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Eye,
     MoreHorizontal,
@@ -8,6 +8,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -47,6 +48,7 @@ type Props = {
 };
 
 export default function ReceivingTransactionsIndex({ transactions }: Props) {
+    const { errors } = usePage().props;
     const [search, setSearch] = useState('');
     const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -89,6 +91,7 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
             <Head title="Fund Transactions" />
 
             <div className="flex flex-col gap-6 p-4 md:p-8">
+                <InputError message={errors.transaction} />
                 {/* Header */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>

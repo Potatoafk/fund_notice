@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { show as releaseShow } from '@/routes/releases';
 import { types as lgsfTypes } from '@/routes/releases/lgsf';
+import { create as createAllocation } from '@/routes/receiving-transactions/allocations';
 
 type TransactionDetails = {
     id: number;
@@ -24,9 +25,21 @@ type TransactionDetails = {
 
 type Props = {
     transaction: TransactionDetails;
+    allocations: {
+        id: number;
+        total: string;
+        places: {
+            id: number;
+            name: string | null;
+            level: string;
+            branch: string;
+            amount: string;
+            projects: { id: number; name: string; amount: string }[];
+        }[];
+    }[];
 };
 
-export default function ReceivingTransactionShow({ transaction }: Props) {
+export default function ReceivingTransactionShow({ transaction, allocations }: Props) {
     const formattedAmount = new Intl.NumberFormat('en-PH', {
         style: 'currency',
         currency: 'PHP',
@@ -152,17 +165,40 @@ export default function ReceivingTransactionShow({ transaction }: Props) {
                     </div>
                 </div>
 
+                {allocations.length > 0 && (
+                    <section className="space-y-4 rounded-xl border border-border bg-card p-6">
+                        <h2 className="text-lg font-semibold">Saved allocations</h2>
+                        {allocations.map((allocation) => (
+                            <div key={allocation.id} className="space-y-3 border-t pt-4">
+                                <h3 className="font-medium">Allocation #{allocation.id} · PHP {allocation.total}</h3>
+                                {allocation.places.length === 0 && <p className="text-sm text-muted-foreground">No places recorded for this allocation.</p>}
+                                {allocation.places.map((place) => (
+                                    <div key={place.id} className="rounded-lg border p-4 text-sm">
+                                        <p className="font-medium">{place.level}: {place.name} · PHP {place.amount}</p>
+                                        <p className="text-muted-foreground">{transaction.bank_name} — {place.branch}</p>
+                                        <ul className="mt-2 list-inside list-disc">
+                                            {place.projects.map((project) => (
+                                                <li key={project.id}>{project.name} · PHP {project.amount}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ))}
+                            </div>
+                        ))}
+                    </section>
+                )}
+
                 {/* Next Steps Card */}
                 {transaction.requires_allocation ? (
                     <div className="rounded-xl border border-dashed border-border p-6 text-center">
                         <FileText className="mx-auto size-10 text-muted-foreground" />
                         <h3 className="mt-3 text-lg font-semibold">Next: Allocate to Local Government Units</h3>
                         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                            Each fund transaction is allocated to independent LGU notices with project breakdowns and QR codes.
+                            Choose locations, branches, and project amounts for this transaction.
                         </p>
                         <div className="mt-5 flex justify-center gap-3">
-                            <Button variant="default">
-                                Start LGU Allocation
+                            <Button variant="default" asChild>
+                                <Link href={createAllocation(transaction.id)}>Start LGU Allocation</Link>
                             </Button>
                         </div>
                     </div>

@@ -57,6 +57,10 @@ Route::middleware(['auth:web'])->group(function () {
         ->name('receiving-transactions.store');
     Route::get('receiving-transactions/{receivingTransaction}', [ReceivingTransactionController::class, 'show'])
         ->name('receiving-transactions.show');
+    Route::get('receiving-transactions/{receivingTransaction}/allocation', [ReceivingTransactionController::class, 'createAllocation'])
+        ->name('receiving-transactions.allocations.create');
+    Route::post('receiving-transactions/{receivingTransaction}/allocation', [ReceivingTransactionController::class, 'storeAllocation'])
+        ->name('receiving-transactions.allocations.store');
     Route::delete('receiving-transactions/{receivingTransaction}', [ReceivingTransactionController::class, 'destroy'])
         ->name('receiving-transactions.destroy');
 
