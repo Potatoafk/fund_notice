@@ -39,6 +39,7 @@ class DatabaseSeeder extends Seeder
             ReleaseTypeSeeder::class,
             AllocationLevelSeeder::class,
             ProvinceSeeder::class,
+            MunicipalitySeeder::class,
             BankSeeder::class,
             BankBranchSeeder::class,
         ]);

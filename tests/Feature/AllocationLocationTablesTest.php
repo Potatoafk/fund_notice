@@ -5,7 +5,9 @@ use App\Models\Barangay;
 use App\Models\Municipality;
 use App\Models\Province;
 use Database\Seeders\AllocationLevelSeeder;
+use Database\Seeders\MunicipalitySeeder;
 use Database\Seeders\ProvinceSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -43,6 +45,50 @@ test('location records do not require province or municipality foreign keys', fu
     expect($barangay->barangay_name)->toBe('Test Barangay');
 });
 
+test('provinces municipalities and barangays can be linked', function () {
+    $this->seed(AllocationLevelSeeder::class);
+
+    $province = Province::factory()->create([
+        'allocation_level_id' => AllocationLevel::where('name', 'Province')->sole()->id,
+    ]);
+    $municipality = Municipality::factory()->create([
+        'allocation_level_id' => AllocationLevel::where('name', 'Municipality')->sole()->id,
+        'province_id' => $province->id,
+    ]);
+    $barangay = Barangay::factory()->create([
+        'allocation_level_id' => AllocationLevel::where('name', 'Barangay')->sole()->id,
+        'municipality_id' => $municipality->id,
+    ]);
+
+    expect($province->municipalities->modelKeys())->toBe([$municipality->id])
+        ->and($municipality->province->id)->toBe($province->id)
+        ->and($municipality->barangays->modelKeys())->toBe([$barangay->id])
+        ->and($barangay->municipality->id)->toBe($municipality->id);
+
+    expect(fn () => $province->delete())->toThrow(QueryException::class);
+    expect(fn () => $municipality->delete())->toThrow(QueryException::class);
+    expect(fn () => $barangay->update(['municipality_id' => $municipality->id + 1000]))
+        ->toThrow(QueryException::class);
+});
+
+test('location links migration preserves existing unassigned records', function () {
+    $this->seed(AllocationLevelSeeder::class);
+    $migration = require database_path('migrations/2026_11_25_025211_connect_provinces_municipalities_and_barangays.php');
+    $migration->down();
+
+    $municipality = Municipality::factory()->create([
+        'allocation_level_id' => AllocationLevel::where('name', 'Municipality')->sole()->id,
+    ]);
+    $barangay = Barangay::factory()->create([
+        'allocation_level_id' => AllocationLevel::where('name', 'Barangay')->sole()->id,
+    ]);
+
+    $migration->up();
+
+    expect($municipality->fresh()->province_id)->toBeNull()
+        ->and($barangay->fresh()->municipality_id)->toBeNull();
+});
+
 test('province seeder creates the eastern visayas provinces', function () {
     $this->seed([
         AllocationLevelSeeder::class,
@@ -62,4 +108,175 @@ test('province seeder creates the eastern visayas provinces', function () {
     expect(Province::where('province_name', 'Biliran')->firstOrFail()->governor_name)
         ->toBe('Rogelio Espina');
     expect(Province::query()->count())->toBe(6);
+});
+
+test('biliran municipalities are seeded without duplicating or overwriting mayors', function () {
+    $this->seed([AllocationLevelSeeder::class, ProvinceSeeder::class, MunicipalitySeeder::class]);
+
+    $biliran = Province::where('province_name', 'Biliran')->sole();
+    $level = AllocationLevel::where('name', 'Municipality')->sole();
+    $municipalities = $biliran->municipalities();
+
+    expect($municipalities->pluck('municipality_name')->all())
+        ->toEqualCanonicalizing(['ALMERIA', 'BILIRAN', 'CABUCGAYAN', 'CAIBIRAN', 'CULABA', 'KAWAYAN', 'MARIPIPI', 'NAVAL'])
+        ->and($municipalities->where('allocation_level_id', $level->id)->count())->toBe(8)
+        ->and($biliran->municipalities()->whereNull('mayor_name')->count())->toBe(8);
+
+    $biliran->municipalities()->where('municipality_name', 'NAVAL')->update(['mayor_name' => 'Existing Mayor']);
+    $this->seed(MunicipalitySeeder::class);
+
+    expect($biliran->municipalities()->count())->toBe(8)
+        ->and($biliran->municipalities()->where('municipality_name', 'NAVAL')->sole()->mayor_name)->toBe('Existing Mayor');
+});
+
+test('eastern samar municipalities are linked to their province and can be seeded again', function () {
+    $this->seed([AllocationLevelSeeder::class, ProvinceSeeder::class]);
+
+    $easternSamar = Province::where('province_name', 'Eastern Samar')->sole();
+    $biliran = Province::where('province_name', 'Biliran')->sole();
+    $level = AllocationLevel::where('name', 'Municipality')->sole();
+
+    Municipality::factory()->create([
+        'province_id' => $easternSamar->id,
+        'allocation_level_id' => $level->id,
+        'municipality_name' => 'DOLORES',
+        'mayor_name' => 'Existing Mayor',
+    ]);
+    Municipality::factory()->create([
+        'province_id' => $biliran->id,
+        'allocation_level_id' => $level->id,
+        'municipality_name' => 'DOLORES',
+        'mayor_name' => 'Other Mayor',
+    ]);
+
+    $this->seed(MunicipalitySeeder::class);
+    $this->seed(MunicipalitySeeder::class);
+
+    expect($easternSamar->municipalities()->pluck('municipality_name')->all())
+        ->toEqualCanonicalizing([
+            'ARTECHE', 'BALANGIGA', 'BALANGKAYAN', 'BORONGAN CITY', 'CAN-AVID',
+            'DOLORES', 'GENERAL MACARTHUR', 'GIPORLOS', 'GUIUAN', 'HERNANI',
+            'JIPAPAD', 'LAWAAN', 'LLORENTE', 'MASLOG', 'MAYDOLONG', 'MERCEDES',
+            'ORAS', 'QUINAPONDAN', 'SALCEDO', 'SAN JULIAN', 'SAN POLICARPO',
+            'SULAT', 'TAFT',
+        ])
+        ->and($easternSamar->municipalities()->where('allocation_level_id', $level->id)->count())->toBe(23)
+        ->and($easternSamar->municipalities()->whereNull('mayor_name')->count())->toBe(22)
+        ->and($easternSamar->municipalities()->where('municipality_name', 'DOLORES')->sole()->mayor_name)->toBe('Existing Mayor')
+        ->and($biliran->municipalities()->where('municipality_name', 'DOLORES')->sole()->mayor_name)->toBe('Other Mayor');
+});
+
+test('leyte municipalities are linked to their province without overwriting existing mayors', function () {
+    $this->seed([AllocationLevelSeeder::class, ProvinceSeeder::class]);
+
+    $leyte = Province::where('province_name', 'Leyte')->sole();
+    $level = AllocationLevel::where('name', 'Municipality')->sole();
+    Municipality::factory()->create([
+        'province_id' => $leyte->id,
+        'allocation_level_id' => $level->id,
+        'municipality_name' => 'PALO',
+        'mayor_name' => 'Existing Mayor',
+    ]);
+
+    $this->seed(MunicipalitySeeder::class);
+    $this->seed(MunicipalitySeeder::class);
+
+    expect($leyte->municipalities()->pluck('municipality_name')->all())
+        ->toEqualCanonicalizing([
+            'ABUYOG', 'ALANGALANG', 'ALBUERA', 'BABATNGON', 'BARUGO', 'BATO',
+            'BAYBAY CITY', 'BURAUEN', 'CALUBIAN', 'CAPOOCAN', 'CARIGARA',
+            'DAGAMI', 'DULAG', 'HILONGOS', 'HINDANG', 'INOPACAN', 'ISABEL',
+            'JARO', 'JAVIER (BUGHO)', 'JULITA', 'KANANGA', 'LA PAZ', 'LEYTE',
+            'MACARTHUR', 'MAHAPLAG', 'MATAG-OB', 'MATALOM', 'MAYORGA', 'MERIDA',
+            'ORMOC CITY', 'PALO', 'PALOMPON', 'PASTRANA', 'SAN ISIDRO', 'SAN MIGUEL',
+            'SANTA FE', 'TABANGO', 'TABONTABON', 'TACLOBAN CITY', 'TANAUAN',
+            'TOLOSA', 'TUNGA', 'VILLABA',
+        ])
+        ->and($leyte->municipalities()->where('allocation_level_id', $level->id)->count())->toBe(43)
+        ->and($leyte->municipalities()->whereNull('mayor_name')->count())->toBe(42)
+        ->and($leyte->municipalities()->where('municipality_name', 'PALO')->sole()->mayor_name)->toBe('Existing Mayor');
+});
+
+test('northern samar municipalities are linked to their province without overwriting existing mayors', function () {
+    $this->seed([AllocationLevelSeeder::class, ProvinceSeeder::class]);
+
+    $northernSamar = Province::where('province_name', 'Northern Samar')->sole();
+    $level = AllocationLevel::where('name', 'Municipality')->sole();
+    Municipality::factory()->create([
+        'province_id' => $northernSamar->id,
+        'allocation_level_id' => $level->id,
+        'municipality_name' => 'ALLEN',
+        'mayor_name' => 'Existing Mayor',
+    ]);
+
+    $this->seed(MunicipalitySeeder::class);
+    $this->seed(MunicipalitySeeder::class);
+
+    expect($northernSamar->municipalities()->pluck('municipality_name')->all())
+        ->toEqualCanonicalizing([
+            'ALLEN', 'BIRI', 'BOBON', 'CAPUL', 'CATARMAN (Capital)', 'CATUBIG',
+            'GAMAY', 'LAOANG', 'LAPINIG', 'LAS NAVAS', 'LAVEZARES', 'LOPE DE VEGA',
+            'MAPANAS', 'MONDRAGON', 'PALAPAG', 'PAMBUJAN', 'ROSARIO', 'SAN ANTONIO',
+            'SAN ISIDRO', 'SAN JOSE', 'SAN ROQUE', 'SAN VICENTE', 'SILVINO LOBOS',
+            'VICTORIA',
+        ])
+        ->and($northernSamar->municipalities()->where('allocation_level_id', $level->id)->count())->toBe(24)
+        ->and($northernSamar->municipalities()->whereNull('mayor_name')->count())->toBe(23)
+        ->and($northernSamar->municipalities()->where('municipality_name', 'ALLEN')->sole()->mayor_name)->toBe('Existing Mayor');
+});
+
+test('southern leyte municipalities are linked to their province without overwriting existing mayors', function () {
+    $this->seed([AllocationLevelSeeder::class, ProvinceSeeder::class]);
+
+    $southernLeyte = Province::where('province_name', 'Southern Leyte')->sole();
+    $level = AllocationLevel::where('name', 'Municipality')->sole();
+    Municipality::factory()->create([
+        'province_id' => $southernLeyte->id,
+        'allocation_level_id' => $level->id,
+        'municipality_name' => 'SOGOD',
+        'mayor_name' => 'Existing Mayor',
+    ]);
+
+    $this->seed(MunicipalitySeeder::class);
+    $this->seed(MunicipalitySeeder::class);
+
+    expect($southernLeyte->municipalities()->pluck('municipality_name')->all())
+        ->toEqualCanonicalizing([
+            'ANAHAWAN', 'BONTOC', 'HINUNANGAN', 'HINUNDAYAN', 'LIBAGON', 'LILOAN',
+            'LIMASAWA', 'MAASIN CITY', 'MACROHON', 'MALITBOG', 'PADRE BURGOS',
+            'PINTUYAN', 'SAINT BERNARD', 'SAN FRANCISCO', 'SAN JUAN (CABALIAN)',
+            'SAN RICARDO', 'SILAGO', 'SOGOD', 'TOMAS OPPUS',
+        ])
+        ->and($southernLeyte->municipalities()->where('allocation_level_id', $level->id)->count())->toBe(19)
+        ->and($southernLeyte->municipalities()->whereNull('mayor_name')->count())->toBe(18)
+        ->and($southernLeyte->municipalities()->where('municipality_name', 'SOGOD')->sole()->mayor_name)->toBe('Existing Mayor');
+});
+
+test('samar municipalities are linked to their province without overwriting existing mayors', function () {
+    $this->seed([AllocationLevelSeeder::class, ProvinceSeeder::class]);
+
+    $samar = Province::where('province_name', 'Samar')->sole();
+    $level = AllocationLevel::where('name', 'Municipality')->sole();
+    Municipality::factory()->create([
+        'province_id' => $samar->id,
+        'allocation_level_id' => $level->id,
+        'municipality_name' => 'BASEY',
+        'mayor_name' => 'Existing Mayor',
+    ]);
+
+    $this->seed(MunicipalitySeeder::class);
+    $this->seed(MunicipalitySeeder::class);
+
+    expect($samar->municipalities()->pluck('municipality_name')->all())
+        ->toEqualCanonicalizing([
+            'ALMAGRO', 'BASEY', 'CALBAYOG CITY', 'CALBIGA', 'CATBALOGAN CITY',
+            'DARAM', 'GANDARA', 'HINABANGAN', 'JIABONG', 'MARABUT', 'MATUGUINAO',
+            'MOTIONG', 'PAGSANGHAN', 'PARANAS (WRIGHT)', 'PINABACDAO', 'SAN JORGE',
+            'SAN JOSE DE BUAN', 'SAN SEBASTIAN', 'SANTA MARGARITA', 'SANTA RITA',
+            'SANTO NIÑO', 'TAGAPUL-AN', 'TALALORA', 'TARANGNAN', 'VILLAREAL',
+            'ZUMARRAGA',
+        ])
+        ->and($samar->municipalities()->where('allocation_level_id', $level->id)->count())->toBe(26)
+        ->and($samar->municipalities()->whereNull('mayor_name')->count())->toBe(25)
+        ->and($samar->municipalities()->where('municipality_name', 'BASEY')->sole()->mayor_name)->toBe('Existing Mayor');
 });

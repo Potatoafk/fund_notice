@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['allocation_level_id', 'barangay_name', 'chairman_name'])]
+#[Fillable(['allocation_level_id', 'municipality_id', 'barangay_name', 'chairman_name'])]
 class Barangay extends Model
 {
     public $timestamps = false;
@@ -19,5 +19,10 @@ class Barangay extends Model
     public function allocationLevel(): BelongsTo
     {
         return $this->belongsTo(AllocationLevel::class);
+    }
+
+    public function municipality(): BelongsTo
+    {
+        return $this->belongsTo(Municipality::class);
     }
 }
