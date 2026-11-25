@@ -79,6 +79,7 @@ class ReceivingTransactionController extends Controller
                 'fund_number' => $receivingTransaction->fundNumber->fund_number,
                 'release_name' => $receivingTransaction->release->release_name,
                 'release_type' => $receivingTransaction->releaseType?->release_type,
+                'requires_allocation' => ! in_array($receivingTransaction->release->release_name, ['NTA', 'PGF', 'SSNT'], true),
                 'saro_number' => $receivingTransaction->saro_number,
                 'nca_number' => $receivingTransaction->nca_number,
                 'total_amount' => (float) $receivingTransaction->total_amount,

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreReceivingTransactionRequest extends FormRequest
 {
@@ -25,8 +26,12 @@ class StoreReceivingTransactionRequest extends FormRequest
         return [
             'batch_number' => ['nullable', 'string', 'max:255'],
             'fund_number' => ['required', 'string', 'max:255'],
-            'release_id' => ['required', 'exists:releases,id'],
-            'release_type_id' => ['nullable', 'exists:release_types,id'],
+            'release_id' => ['required', 'integer', 'exists:releases,id'],
+            'release_type_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('release_types', 'id')->where('release_id', $this->integer('release_id')),
+            ],
             'bank_id' => ['required', 'exists:banks,id'],
             'total_amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999999.99'],
             'transaction_date' => ['required', 'date'],

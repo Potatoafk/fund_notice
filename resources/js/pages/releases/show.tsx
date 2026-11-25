@@ -1,15 +1,34 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import ReceivingTransactionForm, {
+    type ReceivingTransactionFormProps,
+} from '@/components/receiving-transaction-form';
 import { dashboard } from '@/routes';
 
-type Props = {
+type PlaceholderProps = {
     release: {
         id: number;
         name: string;
     };
+    releaseName?: never;
 };
 
-export default function ReleaseShow({ release }: Props) {
+type Props =
+    | PlaceholderProps
+    | Omit<ReceivingTransactionFormProps, 'backHref' | 'backLabel'>;
+
+export default function ReleaseShow(props: Props) {
+    if (props.releaseName !== undefined) {
+        return (
+            <ReceivingTransactionForm
+                {...props}
+                backHref={dashboard.url()}
+                backLabel="Back to dashboard"
+            />
+        );
+    }
+
+    const { release } = props;
     return (
         <>
             <Head title={`${release.name} release`} />

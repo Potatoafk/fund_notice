@@ -2,6 +2,9 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, FileText, Landmark, Calendar, Banknote, Layers } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { dashboard } from '@/routes';
+import { show as releaseShow } from '@/routes/releases';
+import { types as lgsfTypes } from '@/routes/releases/lgsf';
 
 type TransactionDetails = {
     id: number;
@@ -9,6 +12,7 @@ type TransactionDetails = {
     fund_number: string;
     release_name: string;
     release_type: string | null;
+    requires_allocation: boolean;
     saro_number: string | null;
     nca_number: string | null;
     total_amount: number;
@@ -61,7 +65,9 @@ export default function ReceivingTransactionShow({ transaction }: Props) {
                         </div>
 
                         <div className="flex items-center gap-3">
-                            <Link href="/releases/lgsf/types">
+                            <Link href={transaction.requires_allocation
+                                ? lgsfTypes()
+                                : releaseShow(transaction.release_name.toLowerCase())}>
                                 <Button variant="outline">
                                     New Notice Form
                                 </Button>
@@ -76,7 +82,9 @@ export default function ReceivingTransactionShow({ transaction }: Props) {
                         <div>
                             <p className="text-sm font-medium">Fund transaction saved successfully</p>
                             <p className="text-xs text-muted-foreground">
-                                The fund notice has been registered. You can now review the details or proceed to LGU allocation.
+                                {transaction.requires_allocation
+                                    ? 'The fund notice has been registered. You can now review the details or proceed to LGU allocation.'
+                                    : 'The fund notice has been registered without LGU or project allocation.'}
                             </p>
                         </div>
                     </div>
@@ -145,18 +153,28 @@ export default function ReceivingTransactionShow({ transaction }: Props) {
                 </div>
 
                 {/* Next Steps Card */}
-                <div className="rounded-xl border border-dashed border-border p-6 text-center">
-                    <FileText className="mx-auto size-10 text-muted-foreground" />
-                    <h3 className="mt-3 text-lg font-semibold">Next: Allocate to Local Government Units</h3>
-                    <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                        Each fund transaction is allocated to independent LGU notices with project breakdowns and QR codes.
-                    </p>
-                    <div className="mt-5 flex justify-center gap-3">
-                        <Button variant="default">
-                            Start LGU Allocation
-                        </Button>
+                {transaction.requires_allocation ? (
+                    <div className="rounded-xl border border-dashed border-border p-6 text-center">
+                        <FileText className="mx-auto size-10 text-muted-foreground" />
+                        <h3 className="mt-3 text-lg font-semibold">Next: Allocate to Local Government Units</h3>
+                        <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                            Each fund transaction is allocated to independent LGU notices with project breakdowns and QR codes.
+                        </p>
+                        <div className="mt-5 flex justify-center gap-3">
+                            <Button variant="default">
+                                Start LGU Allocation
+                            </Button>
+                        </div>
                     </div>
-                </div>
+                ) : (
+                    <div className="rounded-xl border border-dashed border-border p-6 text-center">
+                        <FileText className="mx-auto size-10 text-muted-foreground" />
+                        <h3 className="mt-3 text-lg font-semibold">Ready for document generation</h3>
+                        <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                            No LGU or project allocation is required. Document generation is not yet available.
+                        </p>
+                    </div>
+                )}
             </div>
         </>
     );
@@ -164,7 +182,7 @@ export default function ReceivingTransactionShow({ transaction }: Props) {
 
 ReceivingTransactionShow.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: '/user/dashboard' },
-        { title: 'Transactions', href: '/user/dashboard' },
+        { title: 'Dashboard', href: dashboard() },
+        { title: 'Transactions', href: '/receiving-transactions' },
     ],
 };

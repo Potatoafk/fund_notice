@@ -64,6 +64,75 @@ test('lgsf form provides existing fund numbers and banks to the page', function 
             ->has('defaultDate'));
 });
 
+test('direct releases can record a transaction without allocation or a release type', function (string $releaseName) {
+    $user = User::factory()->create();
+    $release = Release::factory()->create(['release_name' => $releaseName]);
+    $fundNumber = FundNumber::factory()->create(['fund_number' => '01 101 407']);
+    $bank = Bank::factory()->create(['bank_name' => 'LBP']);
+
+    $this->actingAs($user)
+        ->get(route('releases.show', ['releaseName' => strtolower($releaseName)]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('releases/show')
+            ->where('releaseName', $releaseName)
+            ->where('release.id', $release->id)
+            ->where('releaseType', null)
+            ->where('type', null)
+            ->where('fundNumbers.0', $fundNumber->fund_number)
+            ->where('banks.0.id', $bank->id)
+            ->has('defaultDate'));
+
+    $response = $this->post(route('receiving-transactions.store'), [
+        'batch_number' => 'BATCH-001',
+        'fund_number' => $fundNumber->fund_number,
+        'release_id' => $release->id,
+        'release_type_id' => '',
+        'total_amount' => '500000.75',
+        'bank_id' => $bank->id,
+        'transaction_date' => '2026-11-24',
+        'saro_number' => 'SARO-001',
+        'nca_number' => 'NCA-001',
+    ]);
+
+    $transaction = ReceivingTransaction::query()->sole();
+
+    $response->assertRedirect(route('receiving-transactions.show', $transaction));
+    expect($transaction->release_id)->toBe($release->id)
+        ->and($transaction->release_type_id)->toBeNull()
+        ->and($transaction->total_amount)->toBe('500000.75')
+        ->and($transaction->status)->toBe('Pending');
+
+    $this->get(route('receiving-transactions.show', $transaction))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('receiving-transactions/show')
+            ->where('transaction.release_name', $releaseName)
+            ->where('transaction.release_type', null)
+            ->where('transaction.requires_allocation', false));
+})->with(['NTA', 'PGF', 'SSNT']);
+
+test('a release type must belong to the selected release', function () {
+    $user = User::factory()->create();
+    $release = Release::factory()->create(['release_name' => 'NTA']);
+    $otherRelease = Release::factory()->create(['release_name' => 'LGSF']);
+    $releaseType = ReleaseType::factory()->create(['release_id' => $otherRelease->id]);
+    $bank = Bank::factory()->create();
+
+    $this->actingAs($user)->post(route('receiving-transactions.store'), [
+        'fund_number' => '01 101 407',
+        'release_id' => $release->id,
+        'release_type_id' => $releaseType->id,
+        'total_amount' => '100.00',
+        'bank_id' => $bank->id,
+        'transaction_date' => '2026-11-24',
+        'saro_number' => 'SARO-001',
+        'nca_number' => 'NCA-001',
+    ])->assertSessionHasErrors('release_type_id');
+
+    expect(ReceivingTransaction::query()->count())->toBe(0);
+});
+
 test('users can create a receiving transaction with an existing fund number and are redirected to its page', function () {
     $user = User::factory()->create();
     $release = Release::factory()->create(['release_name' => 'LGSF']);
@@ -164,5 +233,6 @@ test('authenticated users can view the receiving transaction details page', func
             ->where('transaction.fund_number', '101-102')
             ->where('transaction.saro_number', 'SARO-2026-1234')
             ->where('transaction.nca_number', 'NCA-2026-1234')
+            ->where('transaction.requires_allocation', true)
             ->where('transaction.bank_name', 'Land Bank of the Philippines'));
 });

@@ -15,6 +15,10 @@ class ReleaseController extends Controller
     {
         $release = Release::where('release_name', strtoupper($releaseName))->firstOrFail();
 
+        if (in_array($release->release_name, ['NTA', 'PGF', 'SSNT'], true)) {
+            return Inertia::render('releases/show', $this->receiptFormProps($release));
+        }
+
         return Inertia::render('releases/show', [
             'release' => [
                 'id' => $release->id,
@@ -47,17 +51,25 @@ class ReleaseController extends Controller
         $releaseType = $this->findLgsfType($type);
         $release = $releaseType->release;
 
-        return Inertia::render('releases/lgsf/shared', [
+        return Inertia::render('releases/lgsf/shared', $this->receiptFormProps($release, $releaseType));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function receiptFormProps(Release $release, ?ReleaseType $releaseType = null): array
+    {
+        return [
             'releaseName' => $release->release_name,
-            'type' => $releaseType->release_type,
+            'type' => $releaseType?->release_type,
             'release' => [
                 'id' => $release->id,
                 'name' => $release->release_name,
             ],
-            'releaseType' => [
+            'releaseType' => $releaseType ? [
                 'id' => $releaseType->id,
                 'name' => $releaseType->release_type,
-            ],
+            ] : null,
             'fundNumbers' => FundNumber::query()
                 ->orderBy('fund_number')
                 ->pluck('fund_number'),
@@ -65,7 +77,7 @@ class ReleaseController extends Controller
                 ->orderBy('bank_name')
                 ->get(['id', 'bank_name']),
             'defaultDate' => now()->toDateString(),
-        ]);
+        ];
     }
 
     private function findLgsfType(string $type): ReleaseType
