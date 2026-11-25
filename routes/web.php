@@ -59,6 +59,8 @@ Route::middleware(['auth:web'])->group(function () {
         ->name('receiving-transactions.show');
     Route::delete('receiving-transactions/{receivingTransaction}', [ReceivingTransactionController::class, 'destroy'])
         ->name('receiving-transactions.destroy');
+
+    Route::inertia('reports', 'reports/index')->name('reports.index');
 });
 
 Route::middleware(['auth:admin'])->group(function () {

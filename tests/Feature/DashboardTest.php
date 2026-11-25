@@ -18,6 +18,24 @@ test('authenticated users can visit the dashboard', function () {
     $response->assertOk();
 });
 
+test('reports are available to authenticated users', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('reports.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('reports/index'));
+});
+
+test('guests and admin-only sessions cannot access user reports', function () {
+    $this->get(route('reports.index'))->assertRedirect(route('login'));
+
+    $admin = Admin::factory()->create();
+    $this->actingAs($admin, 'admin')
+        ->get(route('reports.index'))
+        ->assertRedirect(route('login'));
+});
+
 test('admins are redirected to the admin dashboard when using the shared dashboard route', function () {
     $admin = Admin::factory()->create();
     $this->actingAs($admin, 'admin');
