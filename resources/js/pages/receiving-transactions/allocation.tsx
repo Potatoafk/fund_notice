@@ -1,9 +1,14 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    formatAmount,
+    projectBreakdown,
+    sumAmounts,
+} from '@/lib/allocation-amounts';
 import { show } from '@/routes/receiving-transactions';
 import { store } from '@/routes/receiving-transactions/allocations';
 
@@ -44,21 +49,6 @@ type Props = {
 const selectClass =
     'border-input focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm dark:bg-card';
 
-function allocationTotal(places: Place[]): string | null {
-    let total = 0n;
-
-    for (const place of places) {
-        if (!/^\d{1,13}(\.\d{1,2})?$/.test(place.amount)) {
-            return null;
-        }
-
-        const [whole, fraction = ''] = place.amount.split('.');
-        total += BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-    }
-
-    return `${(total / 100n).toLocaleString('en-PH')}.${String(total % 100n).padStart(2, '0')}`;
-}
-
 export default function AllocationForm({
     transaction,
     branches,
@@ -69,6 +59,9 @@ export default function AllocationForm({
     const nextId = useRef(2);
     const { errors } = usePage().props;
     const [processing, setProcessing] = useState(false);
+    const [focusedProjectId, setFocusedProjectId] = useState<number | null>(
+        null,
+    );
     const [places, setPlaces] = useState<Place[]>([
         {
             id: 0,
@@ -81,7 +74,15 @@ export default function AllocationForm({
             projects: [{ id: 1, name: '', amount: '' }],
         },
     ]);
-    const total = allocationTotal(places);
+    const total = sumAmounts(places.map((place) => place.amount));
+
+    useEffect(() => {
+        if (focusedProjectId !== null) {
+            document
+                .getElementById(`project-name-${focusedProjectId}`)
+                ?.focus();
+        }
+    }, [focusedProjectId]);
 
     const updatePlace = (id: number, changes: Partial<Place>) => {
         setPlaces((current) =>
@@ -132,6 +133,7 @@ export default function AllocationForm({
 
     const addProject = (placeId: number) => {
         const id = nextId.current++;
+        setFocusedProjectId(id);
         setPlaces((current) =>
             current.map((place) =>
                 place.id === placeId
@@ -223,6 +225,14 @@ export default function AllocationForm({
                             (barangay) =>
                                 String(barangay.municipality_id) ===
                                 place.municipalityId,
+                        );
+                        const {
+                            budget: placeAmount,
+                            total: projectTotal,
+                            remaining,
+                        } = projectBreakdown(
+                            place.amount,
+                            place.projects.map((project) => project.amount),
                         );
 
                         return (
@@ -471,92 +481,173 @@ export default function AllocationForm({
                                     </div>
                                 </div>
 
-                                <div className="space-y-4 border-t pt-4">
-                                    <h3 className="font-semibold">Projects</h3>
+                                <div className="space-y-4 border-t pt-6">
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <h3 className="text-base font-semibold">
+                                                Project breakdown
+                                            </h3>
+                                            <p className="mt-1 text-sm text-muted-foreground">
+                                                Add each project funded for this
+                                                place. Their combined amount
+                                                cannot exceed the place amount.
+                                            </p>
+                                        </div>
+                                        <span className="text-sm text-muted-foreground">
+                                            {place.projects.length}{' '}
+                                            {place.projects.length === 1
+                                                ? 'project'
+                                                : 'projects'}
+                                        </span>
+                                    </div>
+
+                                    <div
+                                        className="rounded-lg border bg-muted/30 p-4"
+                                        aria-live="polite"
+                                    >
+                                        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                                            <div>
+                                                <dt className="text-muted-foreground">
+                                                    Place amount
+                                                </dt>
+                                                <dd className="mt-1 font-medium tabular-nums">
+                                                    {placeAmount === null
+                                                        ? 'Not set'
+                                                        : `PHP ${formatAmount(placeAmount)}`}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt className="text-muted-foreground">
+                                                    Project amounts entered
+                                                </dt>
+                                                <dd className="mt-1 font-medium tabular-nums">
+                                                    {projectTotal === null
+                                                        ? 'Check amounts'
+                                                        : `PHP ${formatAmount(projectTotal)}`}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt className="text-muted-foreground">
+                                                    Unallocated
+                                                </dt>
+                                                <dd
+                                                    className={`mt-1 font-medium tabular-nums ${remaining !== null && remaining < 0n ? 'text-destructive' : ''}`}
+                                                >
+                                                    {remaining === null
+                                                        ? 'Not available'
+                                                        : remaining < 0n
+                                                          ? `Over by PHP ${formatAmount(-remaining)}`
+                                                          : `PHP ${formatAmount(remaining)}`}
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                        <p className="mt-3 text-xs text-muted-foreground">
+                                            {projectTotal === null
+                                                ? 'Enter valid amounts with up to two decimal places.'
+                                                : remaining !== null &&
+                                                    remaining < 0n
+                                                  ? 'Reduce the project amounts or increase the place amount.'
+                                                  : 'You may leave part of the place amount unallocated.'}
+                                        </p>
+                                    </div>
                                     {place.projects.map(
                                         (project, projectIndex) => (
-                                            <div
+                                            <fieldset
                                                 key={project.id}
-                                                className="flex flex-wrap items-end gap-3"
+                                                className="rounded-lg border p-4"
                                             >
-                                                <div className="min-w-48 flex-1 space-y-2">
-                                                    <Label
-                                                        htmlFor={`project-name-${project.id}`}
-                                                    >
-                                                        Project{' '}
-                                                        {projectIndex + 1} name
-                                                    </Label>
-                                                    <Input
-                                                        id={`project-name-${project.id}`}
-                                                        required
-                                                        maxLength={255}
-                                                        value={project.name}
-                                                        onChange={(event) =>
-                                                            updateProject(
-                                                                place.id,
-                                                                project.id,
-                                                                {
-                                                                    name: event
-                                                                        .target
-                                                                        .value,
-                                                                },
-                                                            )
-                                                        }
-                                                    />
+                                                <legend className="px-1 text-sm font-medium">
+                                                    Project {projectIndex + 1}
+                                                </legend>
+                                                <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto]">
+                                                    <div className="space-y-2">
+                                                        <Label
+                                                            htmlFor={`project-name-${project.id}`}
+                                                        >
+                                                            Project name
+                                                        </Label>
+                                                        <Input
+                                                            id={`project-name-${project.id}`}
+                                                            required
+                                                            maxLength={255}
+                                                            placeholder="e.g. Road improvement"
+                                                            value={project.name}
+                                                            onChange={(event) =>
+                                                                updateProject(
+                                                                    place.id,
+                                                                    project.id,
+                                                                    {
+                                                                        name: event
+                                                                            .target
+                                                                            .value,
+                                                                    },
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label
+                                                            htmlFor={`project-amount-${project.id}`}
+                                                        >
+                                                            Amount (PHP)
+                                                        </Label>
+                                                        <Input
+                                                            id={`project-amount-${project.id}`}
+                                                            type="number"
+                                                            inputMode="decimal"
+                                                            min="0.01"
+                                                            step="0.01"
+                                                            max="9999999999999.99"
+                                                            required
+                                                            value={
+                                                                project.amount
+                                                            }
+                                                            onChange={(event) =>
+                                                                updateProject(
+                                                                    place.id,
+                                                                    project.id,
+                                                                    {
+                                                                        amount: event
+                                                                            .target
+                                                                            .value,
+                                                                    },
+                                                                )
+                                                            }
+                                                            placeholder="0.00"
+                                                        />
+                                                    </div>
+                                                    {place.projects.length >
+                                                        1 && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            className="justify-self-start"
+                                                            aria-label={`Remove project ${projectIndex + 1} from place ${index + 1}`}
+                                                            onClick={() =>
+                                                                updatePlace(
+                                                                    place.id,
+                                                                    {
+                                                                        projects:
+                                                                            place.projects.filter(
+                                                                                (
+                                                                                    item,
+                                                                                ) =>
+                                                                                    item.id !==
+                                                                                    project.id,
+                                                                            ),
+                                                                    },
+                                                                )
+                                                            }
+                                                        >
+                                                            <Trash2
+                                                                className="size-4"
+                                                                aria-hidden="true"
+                                                            />{' '}
+                                                            Remove
+                                                        </Button>
+                                                    )}
                                                 </div>
-                                                <div className="min-w-40 flex-1 space-y-2">
-                                                    <Label
-                                                        htmlFor={`project-amount-${project.id}`}
-                                                    >
-                                                        Amount (PHP)
-                                                    </Label>
-                                                    <Input
-                                                        id={`project-amount-${project.id}`}
-                                                        type="number"
-                                                        min="0.01"
-                                                        step="0.01"
-                                                        max="9999999999999.99"
-                                                        required
-                                                        value={project.amount}
-                                                        onChange={(event) =>
-                                                            updateProject(
-                                                                place.id,
-                                                                project.id,
-                                                                {
-                                                                    amount: event
-                                                                        .target
-                                                                        .value,
-                                                                },
-                                                            )
-                                                        }
-                                                        placeholder="0.00"
-                                                    />
-                                                </div>
-                                                {place.projects.length > 1 && (
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        onClick={() =>
-                                                            updatePlace(
-                                                                place.id,
-                                                                {
-                                                                    projects:
-                                                                        place.projects.filter(
-                                                                            (
-                                                                                item,
-                                                                            ) =>
-                                                                                item.id !==
-                                                                                project.id,
-                                                                        ),
-                                                                },
-                                                            )
-                                                        }
-                                                    >
-                                                        <Trash2 className="size-4" />{' '}
-                                                        Remove project
-                                                    </Button>
-                                                )}
-                                            </div>
+                                            </fieldset>
                                         ),
                                     )}
                                     <Button
@@ -564,7 +655,11 @@ export default function AllocationForm({
                                         variant="outline"
                                         onClick={() => addProject(place.id)}
                                     >
-                                        <Plus className="size-4" /> Add project
+                                        <Plus
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />{' '}
+                                        Add another project
                                     </Button>
                                 </div>
                             </section>
@@ -578,7 +673,7 @@ export default function AllocationForm({
                             Allocation total:{' '}
                             {total === null
                                 ? 'Enter all place amounts'
-                                : `PHP ${total}`}
+                                : `PHP ${formatAmount(total)}`}
                         </p>
                         <Button
                             type="submit"
