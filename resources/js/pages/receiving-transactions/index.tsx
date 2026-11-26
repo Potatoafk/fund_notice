@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    Eye,
-    MoreHorizontal,
-    Plus,
-    Search,
-    Trash2,
-} from 'lucide-react';
+import { Eye, MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -26,20 +20,17 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    matchesTransactionFilters,
+    type TransactionFilterFields,
+} from '@/lib/transaction-filters';
 import { dashboard } from '@/routes';
 
-type Transaction = {
+type Transaction = TransactionFilterFields & {
     id: number;
-    batch_number: string | null;
-    fund_number: string;
-    release_name: string;
-    release_type: string | null;
-    saro_number: string | null;
-    nca_number: string | null;
     total_amount: number;
-    bank_name: string;
     transaction_date: string | null;
-    status: string;
     created_at: string | null;
 };
 
@@ -50,22 +41,36 @@ type Props = {
 export default function ReceivingTransactionsIndex({ transactions }: Props) {
     const { errors } = usePage().props;
     const [search, setSearch] = useState('');
+    const [release, setRelease] = useState('');
+    const [status, setStatus] = useState('');
+    const [bank, setBank] = useState('');
     const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
     const [deleting, setDeleting] = useState(false);
 
-    const filtered = transactions.filter((t) => {
-        const q = search.toLowerCase();
-        return (
-            t.batch_number?.toLowerCase().includes(q) ||
-            t.fund_number.toLowerCase().includes(q) ||
-            t.release_name.toLowerCase().includes(q) ||
-            (t.release_type ?? '').toLowerCase().includes(q) ||
-            (t.saro_number ?? '').toLowerCase().includes(q) ||
-            (t.nca_number ?? '').toLowerCase().includes(q) ||
-            t.bank_name.toLowerCase().includes(q) ||
-            t.status.toLowerCase().includes(q)
-        );
-    });
+    const filtered = transactions.filter((transaction) =>
+        matchesTransactionFilters(transaction, {
+            search,
+            release,
+            status,
+            bank,
+        }),
+    );
+    const releases = [
+        ...new Set(transactions.map((t) => t.release_name)),
+    ].sort();
+    const statuses = [...new Set(transactions.map((t) => t.status))].sort();
+    const banks = [...new Set(transactions.map((t) => t.bank_name))].sort();
+    const hasFilters = !!(search.trim() || release || status || bank);
+
+    const clearFilters = () => {
+        setSearch('');
+        setRelease('');
+        setStatus('');
+        setBank('');
+    };
+
+    const selectClass =
+        'border-input focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-full rounded-md border bg-background px-3 py-1 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm';
 
     const confirmDelete = (t: Transaction) => setDeleteTarget(t);
 
@@ -114,17 +119,97 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
                     </Link>
                 </div>
 
-                {/* Search */}
-                <div className="relative max-w-sm">
-                    <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Search by batch, fund, SARO, NCA, bank…"
-                        className="pl-9"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </div>
+                <section
+                    aria-label="Filter transactions"
+                    className="rounded-xl border bg-card p-4"
+                >
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="min-w-0 space-y-2">
+                            <Label htmlFor="transaction-search">Search</Label>
+                            <div className="relative">
+                                <Search
+                                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <Input
+                                    id="transaction-search"
+                                    type="search"
+                                    placeholder="Batch, fund, SARO, NCA…"
+                                    className="bg-background pl-9"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                />
+                            </div>
+                        </div>
+                        <div className="min-w-0 space-y-2">
+                            <Label htmlFor="transaction-release">Release</Label>
+                            <select
+                                id="transaction-release"
+                                className={selectClass}
+                                value={release}
+                                onChange={(e) => setRelease(e.target.value)}
+                            >
+                                <option value="">All releases</option>
+                                {releases.map((name) => (
+                                    <option key={name} value={name}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="min-w-0 space-y-2">
+                            <Label htmlFor="transaction-status">Status</Label>
+                            <select
+                                id="transaction-status"
+                                className={selectClass}
+                                value={status}
+                                onChange={(e) => setStatus(e.target.value)}
+                            >
+                                <option value="">All statuses</option>
+                                {statuses.map((name) => (
+                                    <option key={name} value={name}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="min-w-0 space-y-2">
+                            <Label htmlFor="transaction-bank">Bank</Label>
+                            <select
+                                id="transaction-bank"
+                                className={selectClass}
+                                value={bank}
+                                onChange={(e) => setBank(e.target.value)}
+                            >
+                                <option value="">All banks</option>
+                                {banks.map((name) => (
+                                    <option key={name} value={name}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <p
+                            className="text-sm text-muted-foreground"
+                            aria-live="polite"
+                        >
+                            Showing {filtered.length} of {transactions.length}{' '}
+                            transaction{transactions.length !== 1 ? 's' : ''}.
+                        </p>
+                        {hasFilters && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={clearFilters}
+                            >
+                                Clear filters
+                            </Button>
+                        )}
+                    </div>
+                </section>
 
                 {/* Table */}
                 <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -132,34 +217,34 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="border-b border-border bg-muted/40">
-                                    <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-left font-medium whitespace-nowrap text-muted-foreground">
                                         Batch No.
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-left font-medium whitespace-nowrap text-muted-foreground">
                                         Fund No.
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-left font-medium whitespace-nowrap text-muted-foreground">
                                         Release / Type
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-left font-medium whitespace-nowrap text-muted-foreground">
                                         SARO No.
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-left font-medium whitespace-nowrap text-muted-foreground">
                                         NCA No.
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-right font-medium whitespace-nowrap text-muted-foreground">
                                         Amount
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-left font-medium whitespace-nowrap text-muted-foreground">
                                         Bank
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-left font-medium whitespace-nowrap text-muted-foreground">
                                         Date
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-left font-medium whitespace-nowrap text-muted-foreground">
                                         Status
                                     </th>
-                                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium text-muted-foreground">
+                                    <th className="px-4 py-3 text-right font-medium whitespace-nowrap text-muted-foreground">
                                         Actions
                                     </th>
                                 </tr>
@@ -171,26 +256,28 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
                                             colSpan={10}
                                             className="px-4 py-16 text-center text-muted-foreground"
                                         >
-                                            {search
-                                                ? 'No transactions match your search.'
-                                                : 'No transactions recorded yet. Create the first one.'}
+                                            {transactions.length === 0
+                                                ? 'No transactions recorded yet. Create the first one.'
+                                                : 'No transactions match your search and filters.'}
                                         </td>
                                     </tr>
                                 ) : (
                                     filtered.map((t) => (
                                         <tr
                                             key={t.id}
-                                            className="border-b border-border last:border-0 transition-colors hover:bg-muted/30"
+                                            className="border-b border-border transition-colors last:border-0 hover:bg-muted/30"
                                         >
-                                            <td className="whitespace-nowrap px-4 py-3 font-medium">
+                                            <td className="px-4 py-3 font-medium whitespace-nowrap">
                                                 {t.batch_number ?? (
-                                                    <span className="text-muted-foreground">—</span>
+                                                    <span className="text-muted-foreground">
+                                                        —
+                                                    </span>
                                                 )}
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3">
+                                            <td className="px-4 py-3 whitespace-nowrap">
                                                 {t.fund_number}
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3">
+                                            <td className="px-4 py-3 whitespace-nowrap">
                                                 <span className="font-medium">
                                                     {t.release_name}
                                                 </span>
@@ -200,29 +287,35 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
+                                            <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">
                                                 {t.saro_number ?? (
-                                                    <span className="font-sans text-muted-foreground">—</span>
+                                                    <span className="font-sans text-muted-foreground">
+                                                        —
+                                                    </span>
                                                 )}
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
+                                            <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">
                                                 {t.nca_number ?? (
-                                                    <span className="font-sans text-muted-foreground">—</span>
+                                                    <span className="font-sans text-muted-foreground">
+                                                        —
+                                                    </span>
                                                 )}
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                                            <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                                                 {formatCurrency(t.total_amount)}
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3">
+                                            <td className="px-4 py-3 whitespace-nowrap">
                                                 {t.bank_name}
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                                            <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                                                 {t.transaction_date ?? '—'}
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3">
+                                            <td className="px-4 py-3 whitespace-nowrap">
                                                 <Badge
                                                     variant={
-                                                        t.status === 'Processed'
+                                                        t.status ===
+                                                            'Processed' ||
+                                                        t.status === 'Allocated'
                                                             ? 'default'
                                                             : 'secondary'
                                                     }
@@ -230,9 +323,11 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
                                                     {t.status}
                                                 </Badge>
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                                            <td className="px-4 py-3 text-right whitespace-nowrap">
                                                 <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
+                                                    <DropdownMenuTrigger
+                                                        asChild
+                                                    >
                                                         <Button
                                                             variant="ghost"
                                                             size="icon"
@@ -243,7 +338,9 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem asChild>
+                                                        <DropdownMenuItem
+                                                            asChild
+                                                        >
                                                             <Link
                                                                 href={`/receiving-transactions/${t.id}`}
                                                                 className="flex items-center gap-2"
@@ -254,7 +351,9 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
                                                         </DropdownMenuItem>
                                                         <DropdownMenuSeparator />
                                                         <DropdownMenuItem
-                                                            onClick={() => confirmDelete(t)}
+                                                            onClick={() =>
+                                                                confirmDelete(t)
+                                                            }
                                                             className="text-destructive focus:text-destructive"
                                                         >
                                                             <Trash2 className="size-4" />
@@ -270,15 +369,6 @@ export default function ReceivingTransactionsIndex({ transactions }: Props) {
                         </table>
                     </div>
                 </div>
-
-                {/* Summary row */}
-                {filtered.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                        Showing {filtered.length} of {transactions.length} transaction
-                        {transactions.length !== 1 ? 's' : ''}.
-                        {search && ' Clear search to see all.'}
-                    </p>
-                )}
             </div>
 
             {/* Delete confirmation dialog */}

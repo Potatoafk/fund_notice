@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AllocatedReleaseController;
 use App\Http\Controllers\ReceivingTransactionController;
 use App\Http\Controllers\ReleaseController;
 use App\Models\Release;
@@ -53,6 +54,8 @@ Route::middleware(['auth:web'])->group(function () {
 
     Route::get('receiving-transactions', [ReceivingTransactionController::class, 'index'])
         ->name('receiving-transactions.index');
+    Route::get('allocated-releases', [AllocatedReleaseController::class, 'index'])
+        ->name('allocated-releases.index');
     Route::post('receiving-transactions', [ReceivingTransactionController::class, 'store'])
         ->name('receiving-transactions.store');
     Route::get('receiving-transactions/{receivingTransaction}', [ReceivingTransactionController::class, 'show'])

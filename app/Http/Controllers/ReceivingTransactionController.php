@@ -206,6 +206,12 @@ class ReceivingTransactionController extends Controller
                     ]);
                 }
             }
+
+            if ($transaction->status !== 'Processed') {
+                $transaction->update([
+                    'status' => $remaining === 0 ? 'Allocated' : 'Partially Allocated',
+                ]);
+            }
         });
 
         return redirect()->route('receiving-transactions.show', $receivingTransaction);

@@ -4,6 +4,7 @@ import {
     ChartNoAxesCombined,
     FileText,
     FolderGit2,
+    FolderOpen,
     Layers,
     LayoutGrid,
     ReceiptText,
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
+import { index as allocatedReleasesIndex } from '@/routes/allocated-releases';
 import { index as transactionsIndex } from '@/routes/receiving-transactions';
 import { show as releaseShow } from '@/routes/releases';
 import { types as lgsfTypes } from '@/routes/releases/lgsf';
@@ -65,6 +67,11 @@ export function AppSidebar() {
                       icon: ReceiptText,
                   },
                   {
+                      title: 'Allocated Releases',
+                      href: allocatedReleasesIndex(),
+                      icon: FolderOpen,
+                  },
+                  {
                       title: 'Reports',
                       href: reportsIndex(),
                       icon: ChartNoAxesCombined,
@@ -101,7 +108,9 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain items={mainNavItems} />
-                {!isAdmin && <NavMain label="Releases" items={releaseNavItems} />}
+                {!isAdmin && (
+                    <NavMain label="Releases" items={releaseNavItems} />
+                )}
             </SidebarContent>
 
             <SidebarFooter>

@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\Admin;
 use App\Models\Bank;
 use App\Models\BankBranch;
 use App\Models\Barangay;
+use App\Models\FundAllocation;
 use App\Models\FundNumber;
 use App\Models\Municipality;
 use App\Models\Province;
@@ -13,6 +15,68 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
+
+test('allocated releases list only transactions with saved allocations and totals all allocations', function () {
+    $release = Release::factory()->create(['release_name' => 'LGSF']);
+    $releaseType = ReleaseType::factory()->create(['release_id' => $release->id, 'release_type' => 'FA']);
+    $transaction = ReceivingTransaction::factory()->create([
+        'release_id' => $release->id,
+        'release_type_id' => $releaseType->id,
+        'batch_number' => 'BATCH-001',
+        'total_amount' => '100.00',
+        'transaction_date' => '2026-11-25',
+        'created_at' => '2026-11-25 12:00:00',
+    ]);
+    FundAllocation::factory()->create(['receiving_transaction_id' => $transaction->id, 'total_given_amount' => '0.10']);
+    FundAllocation::factory()->create(['receiving_transaction_id' => $transaction->id, 'total_given_amount' => '0.20']);
+    $secondTransaction = ReceivingTransaction::factory()->create([
+        'release_id' => $release->id,
+        'release_type_id' => null,
+        'total_amount' => '500.00',
+        'created_at' => '2026-11-25 13:00:00',
+    ]);
+    FundAllocation::factory()->create(['receiving_transaction_id' => $secondTransaction->id, 'total_given_amount' => '500.00']);
+    ReceivingTransaction::factory()->create(['release_id' => $release->id]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('allocated-releases.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('allocated-releases')
+            ->has('transactions', 2)
+            ->where('transactions.0.id', $secondTransaction->id)
+            ->where('transactions.0.release_type', null)
+            ->where('transactions.0.allocated_amount', '500.00')
+            ->where('transactions.1.id', $transaction->id)
+            ->where('transactions.1.batch_number', 'BATCH-001')
+            ->where('transactions.1.release_name', 'LGSF')
+            ->where('transactions.1.release_type', 'FA')
+            ->where('transactions.1.fund_number', $transaction->fundNumber->fund_number)
+            ->where('transactions.1.bank_name', $transaction->bank->bank_name)
+            ->where('transactions.1.transaction_date', '2026-11-25')
+            ->where('transactions.1.total_amount', '100.00')
+            ->where('transactions.1.allocated_amount', '0.30')
+            ->where('transactions.1.allocation_count', 2));
+});
+
+test('allocated releases page is empty when there are no saved allocations', function () {
+    ReceivingTransaction::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('allocated-releases.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('allocated-releases')
+            ->has('transactions', 0));
+});
+
+test('allocated releases require a user session', function () {
+    $this->get(route('allocated-releases.index'))->assertRedirect(route('login'));
+
+    $this->actingAs(Admin::factory()->create(), 'admin')
+        ->get(route('allocated-releases.index'))
+        ->assertRedirect(route('login'));
+});
 
 test('authenticated users can open the allocation form for an LGSF transaction', function () {
     $release = Release::factory()->create(['release_name' => 'LGSF']);

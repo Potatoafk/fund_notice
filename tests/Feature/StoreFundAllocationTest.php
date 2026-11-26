@@ -22,6 +22,7 @@ function allocationFixture(): array
     $transaction = ReceivingTransaction::factory()->create([
         'release_id' => Release::factory()->create(['release_name' => 'LGSF'])->id,
         'total_amount' => '1000.00',
+        'status' => 'Pending',
     ]);
     $branch = BankBranch::factory()->create(['bank_id' => $transaction->bank_id]);
     $province = Province::factory()->create(['allocation_level_id' => $levels['Province']]);
@@ -81,7 +82,8 @@ test('users can save multiple places with branches and project breakdowns', func
     $allocation = $fixture['transaction']->allocations()->sole();
     expect($allocation->total_given_amount)->toBe('1000.00')
         ->and($allocation->bank_id)->toBe($fixture['transaction']->bank_id)
-        ->and($allocation->places()->count())->toBe(3);
+        ->and($allocation->places()->count())->toBe(3)
+        ->and($fixture['transaction']->fresh()->status)->toBe('Allocated');
     $this->assertDatabaseHas('allotted_places', ['fund_allocation_id' => $allocation->id, 'province_id' => $fixture['province']->id, 'bank_branch_id' => $fixture['branch']->id]);
     $this->assertDatabaseHas('allotted_places', ['fund_allocation_id' => $allocation->id, 'municipality_id' => $fixture['municipality']->id, 'bank_branch_id' => $secondBranch->id]);
     $this->assertDatabaseHas('allotted_places', ['fund_allocation_id' => $allocation->id, 'barangay_id' => $fixture['barangay']->id]);
@@ -91,8 +93,49 @@ test('users can save multiple places with branches and project breakdowns', func
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('allocations.0.total', '1000.00')
+            ->where('transaction.status', 'Allocated')
             ->has('allocations.0.places', 3)
             ->where('allocations.0.places.2.projects.1.name', 'Health'));
+});
+
+test('transaction status follows partial and complete allocations', function () {
+    $fixture = allocationFixture();
+    $user = User::factory()->create();
+    $place = allocationPlace($fixture);
+
+    $this->actingAs($user)
+        ->post(route('receiving-transactions.allocations.store', $fixture['transaction']), ['places' => [$place]])
+        ->assertSessionHasNoErrors();
+
+    expect($fixture['transaction']->fresh()->status)->toBe('Partially Allocated');
+    $this->get(route('receiving-transactions.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('transactions.0.status', 'Partially Allocated'));
+
+    $place['amount'] = '1000.00';
+    $place['projects'][0]['amount'] = '1000.00';
+    $this->post(route('receiving-transactions.allocations.store', $fixture['transaction']), ['places' => [$place]])
+        ->assertSessionHasErrors('places');
+    expect($fixture['transaction']->fresh()->status)->toBe('Partially Allocated')
+        ->and($fixture['transaction']->allocations()->count())->toBe(1);
+
+    $place['amount'] = '999.90';
+    $place['projects'][0]['amount'] = '999.90';
+    $this->post(route('receiving-transactions.allocations.store', $fixture['transaction']), ['places' => [$place]])
+        ->assertSessionHasNoErrors();
+
+    expect($fixture['transaction']->fresh()->status)->toBe('Allocated');
+});
+
+test('saving an allocation does not overwrite an existing processed status', function () {
+    $fixture = allocationFixture();
+    $fixture['transaction']->update(['status' => 'Processed']);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('receiving-transactions.allocations.store', $fixture['transaction']), ['places' => [allocationPlace($fixture)]])
+        ->assertSessionHasNoErrors();
+
+    expect($fixture['transaction']->fresh()->status)->toBe('Processed');
 });
 
 test('a branch from a different bank cannot be used', function () {
@@ -103,7 +146,8 @@ test('a branch from a different bank cannot be used', function () {
     $this->actingAs(User::factory()->create())
         ->post(route('receiving-transactions.allocations.store', $fixture['transaction']), ['places' => [$place]])
         ->assertSessionHasErrors('places.0.branchId');
-    expect($fixture['transaction']->allocations()->count())->toBe(0);
+    expect($fixture['transaction']->allocations()->count())->toBe(0)
+        ->and($fixture['transaction']->fresh()->status)->toBe('Pending');
 });
 
 test('place hierarchy and project limits are validated', function () {
