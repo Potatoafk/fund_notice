@@ -1,0 +1,140 @@
+<?php
+
+use App\Models\Admin;
+use App\Models\AllocationProject;
+use App\Models\AllottedPlace;
+use App\Models\Barangay;
+use App\Models\FundAllocation;
+use App\Models\Municipality;
+use App\Models\Province;
+use App\Models\ReceivingTransaction;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+function allocatedTransaction(): ReceivingTransaction
+{
+    $transaction = ReceivingTransaction::factory()->create(['total_amount' => '1000.00']);
+    $allocation = FundAllocation::factory()->create([
+        'receiving_transaction_id' => $transaction->id,
+        'allocation_level_id' => null,
+        'bank_id' => $transaction->bank_id,
+        'total_given_amount' => '600.00',
+    ]);
+    $province = Province::factory()->create(['province_name' => 'Cebu']);
+    $municipality = Municipality::factory()->create(['province_id' => $province->id, 'municipality_name' => 'Carcar']);
+    $barangay = Barangay::factory()->create(['municipality_id' => $municipality->id, 'barangay_name' => 'Poblacion']);
+    $barangayPlace = AllottedPlace::factory()->create([
+        'fund_allocation_id' => $allocation->id,
+        'province_id' => null,
+        'barangay_id' => $barangay->id,
+        'amount' => '400.00',
+    ]);
+    AllocationProject::factory()->create(['allotted_place_id' => $barangayPlace->id, 'name' => 'Road', 'amount' => '150.00']);
+    AllocationProject::factory()->create(['allotted_place_id' => $barangayPlace->id, 'name' => 'Bridge', 'amount' => '250.00']);
+    AllottedPlace::factory()->create([
+        'fund_allocation_id' => $allocation->id,
+        'province_id' => $province->id,
+        'amount' => '200.00',
+    ]);
+
+    return $transaction;
+}
+
+test('reports list one row per allocated transaction with place and project counts', function () {
+    $transaction = allocatedTransaction();
+    ReceivingTransaction::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('reports.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('reports/index')
+            ->has('rows', 1)
+            ->where('rows.0.id', $transaction->id)
+            ->where('rows.0.place_count', 2)
+            ->where('rows.0.project_count', 2)
+            ->where('rows.0.allocated_amount', '600.00')
+            ->where('rows.0.bank_name', $transaction->bank->bank_name));
+});
+
+test('a transaction report sheet lists its projects with the place hierarchy', function () {
+    $transaction = allocatedTransaction();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('reports.show', $transaction))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('reports/show')
+            ->where('transaction.id', $transaction->id)
+            ->has('projects', 3)
+            ->where('projects.0.level', 'Barangay')
+            ->where('projects.0.province', 'Cebu')
+            ->where('projects.0.municipality', 'Carcar')
+            ->where('projects.0.barangay', 'Poblacion')
+            ->where('projects.0.project_name', 'Road')
+            ->where('projects.0.amount', '150.00')
+            ->where('projects.1.project_name', 'Bridge')
+            ->where('projects.2.level', 'Province')
+            ->where('projects.2.project_name', null)
+            ->where('projects.2.place_amount', '200.00'));
+});
+
+test('a transaction without allocations has no report sheet', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('reports.show', ReceivingTransaction::factory()->create()))
+        ->assertNotFound();
+});
+
+test('report pages require a user session', function () {
+    $transaction = allocatedTransaction();
+
+    $this->get(route('reports.show', $transaction))->assertRedirect(route('login'));
+
+    $this->actingAs(Admin::factory()->create(), 'admin')
+        ->get(route('reports.show', $transaction))
+        ->assertRedirect(route('login'));
+});
+
+test('exporting returns an xlsx workbook with transaction and project sheets', function () {
+    $transaction = allocatedTransaction();
+    $other = ReceivingTransaction::factory()->create();
+    FundAllocation::factory()->create([
+        'receiving_transaction_id' => $other->id,
+        'allocation_level_id' => null,
+        'bank_id' => $other->bank_id,
+    ]);
+
+    $response = $this->actingAs(User::factory()->create())
+        ->post(route('reports.export'), ['ids' => [$transaction->id]])
+        ->assertOk()
+        ->assertDownload('fund-report-'.now()->format('Y-m-d').'.xlsx');
+
+    $zip = new ZipArchive;
+    expect($zip->open($response->baseResponse->getFile()->getPathname()))->toBeTrue();
+
+    $transactions = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $projects = $zip->getFromName('xl/worksheets/sheet2.xml');
+    $zip->close();
+
+    expect($transactions)->toContain($transaction->fundNumber->fund_number)
+        ->not->toContain($other->fundNumber->fund_number)
+        ->and($projects)->toContain('Road', 'Bridge', 'Poblacion', '<v>250.00</v>')
+        ->and(simplexml_load_string($transactions))->not->toBeFalse()
+        ->and(simplexml_load_string($projects))->not->toBeFalse();
+});
+
+test('exporting validates the selected transactions and requires a user session', function () {
+    $transaction = allocatedTransaction();
+
+    $this->post(route('reports.export'), ['ids' => [$transaction->id]])->assertRedirect(route('login'));
+
+    $this->actingAs(User::factory()->create())
+        ->postJson(route('reports.export'), ['ids' => []])
+        ->assertJsonValidationErrors('ids');
+
+    $this->actingAs(User::factory()->create())
+        ->postJson(route('reports.export'), ['ids' => [ReceivingTransaction::factory()->create()->id]])
+        ->assertNotFound();
+});

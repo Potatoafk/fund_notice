@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AllocatedReleaseController;
 use App\Http\Controllers\ReceivingTransactionController;
 use App\Http\Controllers\ReleaseController;
+use App\Http\Controllers\ReportController;
 use App\Models\Release;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -67,7 +68,9 @@ Route::middleware(['auth:web'])->group(function () {
     Route::delete('receiving-transactions/{receivingTransaction}', [ReceivingTransactionController::class, 'destroy'])
         ->name('receiving-transactions.destroy');
 
-    Route::inertia('reports', 'reports/index')->name('reports.index');
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::post('reports/export', [ReportController::class, 'export'])->name('reports.export');
+    Route::get('reports/{receivingTransaction}', [ReportController::class, 'show'])->name('reports.show');
 });
 
 Route::middleware(['auth:admin'])->group(function () {
