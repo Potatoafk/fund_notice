@@ -69,7 +69,7 @@ const columns: {
         cell: (row, linkProjects) => {
             const label = `${row.project_count} ${row.project_count === 1 ? 'project' : 'projects'}`;
 
-            return linkProjects ? (
+            return linkProjects && row.project_count > 0 ? (
                 <Link
                     href={show(row.id)}
                     className="font-medium text-primary underline-offset-4 hover:underline"
@@ -82,7 +82,7 @@ const columns: {
         },
     },
     {
-        header: 'Allocated',
+        header: 'Amount',
         align: 'right',
         cell: (row) => currency.format(Number(row.allocated_amount)),
     },

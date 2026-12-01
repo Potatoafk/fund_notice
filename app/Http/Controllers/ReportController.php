@@ -23,12 +23,11 @@ class ReportController extends Controller
     ];
 
     /**
-     * One row per transaction with saved allocations.
+     * One row per transaction. Direct releases (NTA, PGF, SSNT) are included at their full amount.
      */
     public function index(): Response
     {
         $rows = ReceivingTransaction::query()
-            ->whereHas('allocations')
             ->with(['fundNumber', 'release', 'releaseType', 'bank', 'allocations.places.projects'])
             ->latest()
             ->orderByDesc('id')
@@ -76,7 +75,6 @@ class ReportController extends Controller
 
         $transactions = ReceivingTransaction::query()
             ->whereIn('id', $validated['ids'])
-            ->whereHas('allocations')
             ->with(['fundNumber', 'release', 'releaseType', 'bank', ...self::PROJECT_RELATIONS])
             ->latest()
             ->orderByDesc('id')
@@ -184,9 +182,11 @@ class ReportController extends Controller
             'bank_name' => $transaction->bank->bank_name,
             'place_count' => $places->count(),
             'project_count' => $places->sum(fn (AllottedPlace $place): int => $place->projects->count()),
-            'allocated_amount' => Amount::fromCents($transaction->allocations->sum(
-                fn (FundAllocation $allocation): int => Amount::toCents($allocation->total_given_amount),
-            )),
+            'allocated_amount' => $transaction->requiresAllocation()
+                ? Amount::fromCents($transaction->allocations->sum(
+                    fn (FundAllocation $allocation): int => Amount::toCents($allocation->total_given_amount),
+                ))
+                : Amount::fromCents(Amount::toCents($transaction->total_amount)),
         ];
     }
 

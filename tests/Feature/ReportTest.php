@@ -8,6 +8,7 @@ use App\Models\FundAllocation;
 use App\Models\Municipality;
 use App\Models\Province;
 use App\Models\ReceivingTransaction;
+use App\Models\Release;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -42,21 +43,29 @@ function allocatedTransaction(): ReceivingTransaction
     return $transaction;
 }
 
-test('reports list one row per allocated transaction with place and project counts', function () {
+test('reports list every release, with direct releases at their full amount', function () {
     $transaction = allocatedTransaction();
-    ReceivingTransaction::factory()->create();
+    $direct = ReceivingTransaction::factory()->create([
+        'release_id' => Release::factory()->create(['release_name' => 'NTA'])->id,
+        'release_type_id' => null,
+        'total_amount' => '250.00',
+    ]);
 
     $this->actingAs(User::factory()->create())
         ->get(route('reports.index'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('reports/index')
-            ->has('rows', 1)
-            ->where('rows.0.id', $transaction->id)
-            ->where('rows.0.place_count', 2)
-            ->where('rows.0.project_count', 2)
-            ->where('rows.0.allocated_amount', '600.00')
-            ->where('rows.0.bank_name', $transaction->bank->bank_name));
+            ->has('rows', 2)
+            ->where('rows.1.id', $transaction->id)
+            ->where('rows.1.place_count', 2)
+            ->where('rows.1.project_count', 2)
+            ->where('rows.1.allocated_amount', '600.00')
+            ->where('rows.1.bank_name', $transaction->bank->bank_name)
+            ->where('rows.0.id', $direct->id)
+            ->where('rows.0.release_name', 'NTA')
+            ->where('rows.0.project_count', 0)
+            ->where('rows.0.allocated_amount', '250.00'));
 });
 
 test('a transaction report sheet lists its projects with the place hierarchy', function () {
@@ -135,6 +144,6 @@ test('exporting validates the selected transactions and requires a user session'
         ->assertJsonValidationErrors('ids');
 
     $this->actingAs(User::factory()->create())
-        ->postJson(route('reports.export'), ['ids' => [ReceivingTransaction::factory()->create()->id]])
+        ->postJson(route('reports.export'), ['ids' => [999999]])
         ->assertNotFound();
 });
