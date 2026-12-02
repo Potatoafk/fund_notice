@@ -5,9 +5,12 @@ import {
     FileText,
     FolderGit2,
     FolderOpen,
+    Landmark,
     Layers,
     LayoutGrid,
+    MapPin,
     ReceiptText,
+    Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
@@ -25,6 +28,11 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
+import { index as adminBanksIndex } from '@/routes/admin/banks';
+import { index as adminFundNumbersIndex } from '@/routes/admin/fund-numbers';
+import { index as adminLocationsIndex } from '@/routes/admin/locations';
+import { index as adminReleasesIndex } from '@/routes/admin/releases';
+import { index as adminUsersIndex } from '@/routes/admin/users';
 import { index as allocatedReleasesIndex } from '@/routes/allocated-releases';
 import { index as transactionsIndex } from '@/routes/receiving-transactions';
 import { show as releaseShow } from '@/routes/releases';
@@ -91,6 +99,33 @@ export function AppSidebar() {
             icon: FileText,
         })),
     ];
+    const adminNavItems: NavItem[] = [
+        {
+            title: 'User accounts',
+            href: adminUsersIndex(),
+            icon: Users,
+        },
+        {
+            title: 'Fund numbers',
+            href: adminFundNumbersIndex(),
+            icon: ReceiptText,
+        },
+        {
+            title: 'Releases and types',
+            href: adminReleasesIndex(),
+            icon: Layers,
+        },
+        {
+            title: 'Locations',
+            href: adminLocationsIndex(),
+            icon: MapPin,
+        },
+        {
+            title: 'Banks and branches',
+            href: adminBanksIndex(),
+            icon: Landmark,
+        },
+    ];
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -108,6 +143,9 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain items={mainNavItems} />
+                {isAdmin && (
+                    <NavMain label="Administration" items={adminNavItems} />
+                )}
                 {!isAdmin && (
                     <NavMain label="Releases" items={releaseNavItems} />
                 )}

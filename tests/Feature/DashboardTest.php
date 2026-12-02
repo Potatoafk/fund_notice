@@ -52,6 +52,36 @@ test('authenticated admins can visit the admin dashboard', function () {
         ->assertOk();
 });
 
+test('admin sidebar pages are available to admins', function (string $route, string $title, string $component) {
+    $admin = Admin::factory()->create();
+
+    $this->actingAs($admin, 'admin')
+        ->get(route($route))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component($component)
+            ->where('title', $title));
+})->with([
+    ['admin.fund-numbers.index', 'Fund numbers', 'admin/section'],
+    ['admin.releases.index', 'Releases and types', 'admin/section'],
+    ['admin.locations.index', 'Locations', 'admin/section'],
+    ['admin.banks.index', 'Banks and branches', 'admin/section'],
+]);
+
+test('admin sidebar pages are not accessible to guests or regular users', function (string $route) {
+    $this->get(route($route))->assertRedirect(route('admin.login'));
+
+    $this->actingAs(User::factory()->create())
+        ->get(route($route))
+        ->assertRedirect(route('admin.login'));
+})->with([
+    'admin.users.index',
+    'admin.fund-numbers.index',
+    'admin.releases.index',
+    'admin.locations.index',
+    'admin.banks.index',
+]);
+
 test('authenticated users can open the lgsf types page', function () {
     $user = User::factory()->create();
     $lgsf = Release::factory()->create(['release_name' => 'LGSF']);
