@@ -36,7 +36,9 @@ class StoreReceivingTransactionRequest extends FormRequest
             'total_amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999999.99'],
             'transaction_date' => ['required', 'date'],
             'saro_number' => ['required', 'string', 'max:255'],
+            'saro_date' => ['required', 'date'],
             'nca_number' => ['required', 'string', 'max:255'],
+            'nca_date' => ['required', 'date'],
         ];
     }
 }

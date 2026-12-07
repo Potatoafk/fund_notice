@@ -15,7 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'release_id',
     'release_type_id',
     'saro_number',
+    'saro_date',
     'nca_number',
+    'nca_date',
     'total_amount',
     'bank_id',
     'transaction_date',
@@ -31,6 +33,8 @@ class ReceivingTransaction extends Model
         return [
             'total_amount' => 'decimal:2',
             'transaction_date' => 'date',
+            'saro_date' => 'date',
+            'nca_date' => 'date',
         ];
     }
 

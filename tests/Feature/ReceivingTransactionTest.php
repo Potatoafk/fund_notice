@@ -196,7 +196,9 @@ test('direct releases can record a transaction without allocation or a release t
         'bank_id' => $bank->id,
         'transaction_date' => '2026-11-24',
         'saro_number' => 'SARO-001',
+        'saro_date' => '2026-10-01',
         'nca_number' => 'NCA-001',
+        'nca_date' => '2026-10-02',
     ]);
 
     $transaction = ReceivingTransaction::query()->sole();
@@ -231,8 +233,30 @@ test('a release type must belong to the selected release', function () {
         'bank_id' => $bank->id,
         'transaction_date' => '2026-11-24',
         'saro_number' => 'SARO-001',
+        'saro_date' => '2026-10-01',
         'nca_number' => 'NCA-001',
+        'nca_date' => '2026-10-02',
     ])->assertSessionHasErrors('release_type_id');
+
+    expect(ReceivingTransaction::query()->count())->toBe(0);
+});
+
+test('a transaction requires valid SARO and NCA dates', function () {
+    $release = Release::factory()->create(['release_name' => 'NTA']);
+    $bank = Bank::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('receiving-transactions.store'), [
+            'fund_number' => '01 101 407',
+            'release_id' => $release->id,
+            'total_amount' => '100.00',
+            'bank_id' => $bank->id,
+            'transaction_date' => '2026-11-24',
+            'saro_number' => 'SARO-001',
+            'saro_date' => 'not-a-date',
+            'nca_number' => 'NCA-001',
+        ])
+        ->assertSessionHasErrors(['saro_date', 'nca_date']);
 
     expect(ReceivingTransaction::query()->count())->toBe(0);
 });
@@ -254,7 +278,9 @@ test('users can create a receiving transaction with an existing fund number and 
         'bank_id' => $bank->id,
         'transaction_date' => '2026-11-24',
         'saro_number' => 'SARO-BMB-D-26-0001234',
+        'saro_date' => '2026-10-01',
         'nca_number' => 'NCA-BMB-D-26-0005678',
+        'nca_date' => '2026-10-02',
         'release_id' => $release->id,
         'release_type_id' => $releaseType->id,
     ]);
@@ -266,6 +292,8 @@ test('users can create a receiving transaction with an existing fund number and 
     expect($transaction->total_amount)->toBe('500000.75');
     expect($transaction->saro_number)->toBe('SARO-BMB-D-26-0001234');
     expect($transaction->nca_number)->toBe('NCA-BMB-D-26-0005678');
+    expect($transaction->saro_date->format('Y-m-d'))->toBe('2026-10-01');
+    expect($transaction->nca_date->format('Y-m-d'))->toBe('2026-10-02');
     expect($transaction->status)->toBe('Pending');
 
     $response->assertRedirect(route('receiving-transactions.show', $transaction));
@@ -289,7 +317,9 @@ test('users can create a receiving transaction with a new fund number that gets 
         'bank_id' => $bank->id,
         'transaction_date' => '2026-11-24',
         'saro_number' => 'SARO-2026-9999',
+        'saro_date' => '2026-10-01',
         'nca_number' => 'NCA-2026-9999',
+        'nca_date' => '2026-10-02',
         'release_id' => $release->id,
         'release_type_id' => $releaseType->id,
     ]);

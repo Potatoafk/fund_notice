@@ -49,7 +49,9 @@ export default function ReceivingTransactionForm({
         bank_id: banks.length > 0 ? String(banks[0].id) : '',
         transaction_date: defaultDate,
         saro_number: '',
+        saro_date: '',
         nca_number: '',
+        nca_date: '',
         release_id: String(release.id),
         release_type_id: releaseType ? String(releaseType.id) : '',
     });
@@ -352,8 +354,8 @@ export default function ReceivingTransactionForm({
                                         Reference numbers
                                     </h2>
                                     <p className="mt-1 text-sm text-muted-foreground">
-                                        Enter the SARO and NCA numbers from the
-                                        notice.
+                                        Enter the SARO and NCA numbers and their
+                                        dates from the notice.
                                     </p>
                                 </div>
                                 <div className="grid gap-5 sm:grid-cols-2">
@@ -412,6 +414,48 @@ export default function ReceivingTransactionForm({
                                             id="nca-number-error"
                                             message={errors.nca_number}
                                         />
+                                    </div>
+                                </div>
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="saro_date">
+                                            SARO date
+                                        </Label>
+                                        <Input
+                                            id="saro_date"
+                                            type="date"
+                                            value={data.saro_date}
+                                            onChange={(event) =>
+                                                setData(
+                                                    'saro_date',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={!!errors.saro_date}
+                                            required
+                                        />
+                                        <InputError
+                                            message={errors.saro_date}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="nca_date">
+                                            NCA date
+                                        </Label>
+                                        <Input
+                                            id="nca_date"
+                                            type="date"
+                                            value={data.nca_date}
+                                            onChange={(event) =>
+                                                setData(
+                                                    'nca_date',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-invalid={!!errors.nca_date}
+                                            required
+                                        />
+                                        <InputError message={errors.nca_date} />
                                     </div>
                                 </div>
                             </section>
