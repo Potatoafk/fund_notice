@@ -42,6 +42,7 @@ class DatabaseSeeder extends Seeder
             MunicipalitySeeder::class,
             BankSeeder::class,
             BankBranchSeeder::class,
+            LocationDirectorySeeder::class,
         ]);
     }
 }

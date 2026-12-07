@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowRight, FileSpreadsheet, Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,23 +68,6 @@ export default function AllocatedReleases({ transactions }: Props) {
                         including those that are not yet fully allocated.
                     </p>
                 </header>
-
-                <div className="flex items-start gap-3 rounded-xl border bg-muted/30 p-4 sm:p-5">
-                    <FileSpreadsheet
-                        className="mt-0.5 size-5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-semibold">Excel sheets</h2>
-                            <Badge variant="secondary">Coming soon</Badge>
-                        </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Excel generation is not available yet. You can
-                            review saved allocations here in the meantime.
-                        </p>
-                    </div>
-                </div>
 
                 <section
                     aria-labelledby="allocated-heading"
