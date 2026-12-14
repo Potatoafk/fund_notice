@@ -47,6 +47,7 @@ export default defineConfig({
     lint: {
         ignorePatterns: [
             'vendor/**',
+            'tests/*.test.mjs',
             'node_modules/**',
             'public/**',
             'bootstrap/ssr/**',
