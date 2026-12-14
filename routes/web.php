@@ -6,11 +6,9 @@ use App\Http\Controllers\AllocatedReleaseController;
 use App\Http\Controllers\ReceivingTransactionController;
 use App\Http\Controllers\ReleaseController;
 use App\Http\Controllers\ReportController;
-use App\Models\Release;
-use Illuminate\Http\Request;
+use App\Http\Controllers\UserDashboardController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::inertia('/', 'welcome')->name('home');
 Route::inertia('admin/login', 'auth/admin/login')->name('admin.login');
@@ -19,30 +17,20 @@ Route::post('admin/logout', [AuthController::class, 'destroy'])
     ->middleware('auth:admin')
     ->name('admin.logout');
 
-Route::get('dashboard', function (Request $request) {
+Route::get('dashboard', function (UserDashboardController $dashboard) {
     if (Auth::guard('admin')->check()) {
         return redirect()->route('admin.dashboard');
     }
 
     if (Auth::guard('web')->check()) {
-        return Inertia::render('user/dashboard', [
-            'releases' => Release::query()
-                ->orderBy('release_name')
-                ->get(['id', 'release_name']),
-        ]);
+        return $dashboard->index();
     }
 
     return redirect()->route('login');
 })->name('dashboard');
 
 Route::middleware(['auth:web'])->group(function () {
-    Route::get('user/dashboard', function (Request $request) {
-        return Inertia::render('user/dashboard', [
-            'releases' => Release::query()
-                ->orderBy('release_name')
-                ->get(['id', 'release_name']),
-        ]);
-    })->name('user.dashboard');
+    Route::get('user/dashboard', [UserDashboardController::class, 'index'])->name('user.dashboard');
 
     Route::get('releases/lgsf/types', [ReleaseController::class, 'lgsfTypes'])
         ->name('releases.lgsf.types');

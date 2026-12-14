@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Admin;
+use App\Models\ReceivingTransaction;
 use App\Models\Release;
 use App\Models\ReleaseType;
 use App\Models\User;
@@ -16,6 +17,49 @@ test('authenticated users can visit the dashboard', function () {
 
     $response = $this->get(route('dashboard'));
     $response->assertOk();
+});
+
+test('both user dashboard routes show only pending transactions with pagination', function (string $route) {
+    $release = Release::factory()->create(['release_name' => 'LGSF']);
+    $pending = ReceivingTransaction::factory()->count(12)->create([
+        'release_id' => $release->id,
+        'status' => 'Pending',
+        'created_at' => '2026-12-01 10:00:00',
+    ]);
+    foreach (['Partially Allocated', 'Allocated', 'Processed'] as $status) {
+        ReceivingTransaction::factory()->create(['release_id' => $release->id, 'status' => $status]);
+    }
+
+    $this->actingAs(User::factory()->create())
+        ->get(route($route))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('user/dashboard')
+            ->where('pendingTransactions.total', 12)
+            ->where('pendingTransactions.current_page', 1)
+            ->has('pendingTransactions.data', 10)
+            ->where('pendingTransactions.data.0.id', $pending->last()->id)
+            ->where('pendingTransactions.data.0.release_name', 'LGSF')
+            ->where('pendingTransactions.data.0.fund_number', $pending->last()->fundNumber->fund_number));
+
+    $this->get(route($route, ['page' => 2]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('pendingTransactions.total', 12)
+            ->where('pendingTransactions.current_page', 2)
+            ->has('pendingTransactions.data', 2)
+            ->where('pendingTransactions.data.1.id', $pending->first()->id));
+})->with(['dashboard', 'user.dashboard']);
+
+test('user dashboard has an empty pending list when no transactions are pending', function () {
+    ReceivingTransaction::factory()->create(['status' => 'Processed']);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('user.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('pendingTransactions.total', 0)
+            ->has('pendingTransactions.data', 0));
 });
 
 test('reports are available to authenticated users', function () {
