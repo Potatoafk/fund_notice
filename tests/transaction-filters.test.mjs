@@ -13,7 +13,7 @@ const transaction = {
     status: 'Partially Allocated',
 };
 
-test('search combines with selected release, status and bank', () => {
+void test('search combines with selected release, status and bank', () => {
     const filters = {
         search: '  saro-001  ',
         release: 'LGSF',
@@ -38,7 +38,7 @@ test('search combines with selected release, status and bank', () => {
     }
 });
 
-test('empty filters show transactions with optional values missing', () => {
+void test('empty filters show transactions with optional values missing', () => {
     assert.equal(
         matchesTransactionFilters(transaction, {
             search: '',
