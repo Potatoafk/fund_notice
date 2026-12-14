@@ -42,9 +42,7 @@ export default function ReleaseShow(props: Props) {
                 </Link>
 
                 <section className="rounded-xl border border-border bg-card p-6">
-                    <p className="text-sm font-medium text-primary">
-                        Release
-                    </p>
+                    <p className="text-sm font-medium text-primary">Release</p>
                     <h1 className="mt-1 text-3xl font-semibold">
                         {release.name}
                     </h1>
@@ -58,7 +56,5 @@ export default function ReleaseShow(props: Props) {
 }
 
 ReleaseShow.layout = {
-    breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
-    ],
+    breadcrumbs: [{ title: 'Dashboard', href: dashboard() }],
 };
