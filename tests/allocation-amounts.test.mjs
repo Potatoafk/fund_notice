@@ -7,7 +7,7 @@ import {
     sumAmounts,
 } from '../resources/js/lib/allocation-amounts.ts';
 
-test('amounts are summed exactly, including large and fractional values', () => {
+void test('amounts are summed exactly, including large and fractional values', () => {
     assert.equal(sumAmounts(['0.10', '0.20']), 30n);
     assert.equal(
         formatAmount(sumAmounts(['9999999999999.99', '0.01'])),
@@ -16,14 +16,14 @@ test('amounts are summed exactly, including large and fractional values', () => 
     assert.equal(formatAmount(-1n), '-0.01');
 });
 
-test('incomplete or invalid amounts do not produce a total', () => {
+void test('incomplete or invalid amounts do not produce a total', () => {
     for (const amount of ['', '-1', '1.001', '1e3', '10000000000000']) {
         assert.equal(parseAmount(amount), null);
         assert.equal(sumAmounts(['1.00', amount]), null);
     }
 });
 
-test('project breakdown accounts for blank, over-budget and invalid amounts', () => {
+void test('project breakdown accounts for blank, over-budget and invalid amounts', () => {
     assert.deepEqual(projectBreakdown('0.30', ['0.10', '', '0.20']), {
         budget: 30n,
         total: 30n,

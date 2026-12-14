@@ -22,7 +22,7 @@ const row = {
     allocated_amount: '150.10',
 };
 
-test('search, selects and date range combine', () => {
+void test('search, selects and date range combine', () => {
     const filters = {
         ...emptyReportFilters,
         search: ' b-1 ',
@@ -46,7 +46,7 @@ test('search, selects and date range combine', () => {
     );
 });
 
-test('date filters exclude rows without a date', () => {
+void test('date filters exclude rows without a date', () => {
     const filters = { ...emptyReportFilters, dateFrom: '2026-01-01' };
 
     assert.equal(
@@ -55,6 +55,6 @@ test('date filters exclude rows without a date', () => {
     );
 });
 
-test('amounts are summed without floating point drift', () => {
+void test('amounts are summed without floating point drift', () => {
     assert.equal(sumAmounts(['0.10', '0.20']), 0.3);
 });
