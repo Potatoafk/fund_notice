@@ -11,6 +11,9 @@ use App\Models\ReceivingTransaction;
 use App\Models\Release;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 uses(RefreshDatabase::class);
 
@@ -108,6 +111,13 @@ test('report pages require a user session', function () {
 
 test('exporting returns an xlsx workbook with transaction and project sheets', function () {
     $transaction = allocatedTransaction();
+    $transaction->update(['batch_number' => '=1+1', 'saro_number' => '00123']);
+    $transaction->fundNumber->update(['fund_number' => '01 101 407']);
+    $direct = ReceivingTransaction::factory()->create([
+        'release_id' => Release::factory()->create(['release_name' => 'NTA'])->id,
+        'release_type_id' => null,
+        'total_amount' => '250.00',
+    ]);
     $other = ReceivingTransaction::factory()->create();
     FundAllocation::factory()->create([
         'receiving_transaction_id' => $other->id,
@@ -115,23 +125,77 @@ test('exporting returns an xlsx workbook with transaction and project sheets', f
         'bank_id' => $other->bank_id,
     ]);
 
+    $previousBinder = Cell::getValueBinder();
     $response = $this->actingAs(User::factory()->create())
-        ->post(route('reports.export'), ['ids' => [$transaction->id]])
+        ->post(route('reports.export'), ['ids' => [$transaction->id, $direct->id]])
         ->assertOk()
         ->assertDownload('fund-report-'.now()->format('Y-m-d').'.xlsx');
 
-    $zip = new ZipArchive;
-    expect($zip->open($response->baseResponse->getFile()->getPathname()))->toBeTrue();
+    expect(Cell::getValueBinder())->toBe($previousBinder);
+    $workbook = IOFactory::load($response->baseResponse->getFile()->getPathname());
+    unlink($response->baseResponse->getFile()->getPathname());
+    expect($workbook->getSheetNames())->toBe(['Transactions', 'Projects']);
 
-    $transactions = $zip->getFromName('xl/worksheets/sheet1.xml');
-    $projects = $zip->getFromName('xl/worksheets/sheet2.xml');
-    $zip->close();
+    $transactions = $workbook->getSheet(0);
+    expect($transactions->getHighestDataRow())->toBe(4)
+        ->and($transactions->getCell('C2')->getValue())->toBe('NTA')
+        ->and($transactions->getCell('L2')->getValue())->toEqual(250)
+        ->and($transactions->getCell('E3')->getValue())->toBe('01 101 407')
+        ->and($transactions->getCell('F3')->getValue())->toBe('00123')
+        ->and($transactions->getCell('F3')->getDataType())->toBe(DataType::TYPE_STRING)
+        ->and($transactions->getCell('B3')->getValue())->toBe('=1+1')
+        ->and($transactions->getCell('B3')->getDataType())->toBe(DataType::TYPE_STRING)
+        ->and($transactions->getCell('K3')->getValue())->toEqual(2)
+        ->and($transactions->getCell('L3')->getValue())->toEqual(600)
+        ->and($transactions->getCell('A4')->getValue())->toBe('Total')
+        ->and($transactions->getCell('K4')->getValue())->toEqual(2)
+        ->and($transactions->getCell('L4')->getValue())->toEqual(850)
+        ->and($transactions->getStyle('L3')->getNumberFormat()->getFormatCode())->toBe('#,##0.00')
+        ->and($transactions->getFreezePane())->toBe('A2')
+        ->and($transactions->getAutoFilter()->getRange())->toBe('A1:L3')
+        ->and($transactions->getStyle('A1')->getFont()->getBold())->toBeTrue()
+        ->and($transactions->getStyle('A4')->getFont()->getBold())->toBeTrue();
 
-    expect($transactions)->toContain($transaction->fundNumber->fund_number)
-        ->not->toContain($other->fundNumber->fund_number)
-        ->and($projects)->toContain('Road', 'Bridge', 'Poblacion', '<v>250.00</v>')
-        ->and(simplexml_load_string($transactions))->not->toBeFalse()
-        ->and(simplexml_load_string($projects))->not->toBeFalse();
+    $projects = $workbook->getSheet(1);
+    expect($projects->getHighestDataRow())->toBe(5)
+        ->and($projects->getCell('A2')->getValue())->toEqual($transaction->id)
+        ->and($projects->getCell('B2')->getDataType())->toBe(DataType::TYPE_STRING)
+        ->and($projects->getCell('G2')->getValue())->toBe('Poblacion')
+        ->and($projects->getCell('J2')->getValue())->toBe('Road')
+        ->and($projects->getCell('J3')->getValue())->toBe('Bridge')
+        ->and($projects->getCell('K3')->getValue())->toEqual(250)
+        ->and($projects->getCell('I4')->getValue())->toEqual(200)
+        ->and($projects->getCell('J4')->getValue())->toBeNull()
+        ->and($projects->getCell('A5')->getValue())->toBe('Total')
+        ->and($projects->getCell('K5')->getValue())->toEqual(400)
+        ->and($projects->getStyle('K5')->getNumberFormat()->getFormatCode())->toBe('#,##0.00')
+        ->and($projects->getAutoFilter()->getRange())->toBe('A1:K4');
+    $workbook->disconnectWorksheets();
+});
+
+test('exporting a direct release without allocations includes an empty projects sheet and zero totals', function () {
+    $transaction = ReceivingTransaction::factory()->create([
+        'release_id' => Release::factory()->create(['release_name' => 'NTA'])->id,
+        'release_type_id' => null,
+        'total_amount' => '250.00',
+    ]);
+
+    $response = $this->actingAs(User::factory()->create())
+        ->post(route('reports.export'), ['ids' => [$transaction->id]])
+        ->assertOk();
+
+    $workbook = IOFactory::load($response->baseResponse->getFile()->getPathname());
+    unlink($response->baseResponse->getFile()->getPathname());
+    $transactions = $workbook->getSheet(0);
+    $projects = $workbook->getSheet(1);
+
+    expect($transactions->getCell('J2')->getValue())->toEqual(0)
+        ->and($transactions->getCell('K3')->getValue())->toEqual(0)
+        ->and($transactions->getCell('L3')->getValue())->toEqual(250)
+        ->and($projects->getCell('A2')->getValue())->toBe('Total')
+        ->and($projects->getCell('K2')->getValue())->toEqual(0)
+        ->and($projects->getAutoFilter()->getRange())->toBe('A1:K1');
+    $workbook->disconnectWorksheets();
 });
 
 test('exporting validates the selected transactions and requires a user session', function () {

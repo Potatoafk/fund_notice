@@ -2,14 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\ReportExport;
 use App\Models\AllottedPlace;
 use App\Models\FundAllocation;
 use App\Models\ReceivingTransaction;
 use App\Support\Amount;
-use App\Support\XlsxWorkbook;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportController extends Controller
@@ -125,41 +127,18 @@ class ReportController extends Controller
             }
         }
 
-        $path = (new XlsxWorkbook)
-            ->addSheet('Transactions', [
-                ['title' => 'Date', 'type' => 'text'],
-                ['title' => 'Batch', 'type' => 'text'],
-                ['title' => 'Release', 'type' => 'text'],
-                ['title' => 'Release type', 'type' => 'text'],
-                ['title' => 'Fund no.', 'type' => 'text'],
-                ['title' => 'SARO', 'type' => 'text'],
-                ['title' => 'NCA', 'type' => 'text'],
-                ['title' => 'Status', 'type' => 'text'],
-                ['title' => 'Bank', 'type' => 'text'],
-                ['title' => 'Places', 'type' => 'integer'],
-                ['title' => 'Projects', 'type' => 'integer'],
-                ['title' => 'Allocated', 'type' => 'money'],
-            ], $summaryRows, ['Total', null, null, null, null, null, null, null, null, null, $projectCount, Amount::fromCents($allocatedCents)])
-            ->addSheet('Projects', [
-                ['title' => 'Transaction #', 'type' => 'integer'],
-                ['title' => 'Batch', 'type' => 'text'],
-                ['title' => 'Fund no.', 'type' => 'text'],
-                ['title' => 'Level', 'type' => 'text'],
-                ['title' => 'Province', 'type' => 'text'],
-                ['title' => 'Municipality', 'type' => 'text'],
-                ['title' => 'Barangay', 'type' => 'text'],
-                ['title' => 'Branch', 'type' => 'text'],
-                ['title' => 'Place amount', 'type' => 'money'],
-                ['title' => 'Project', 'type' => 'text'],
-                ['title' => 'Project amount', 'type' => 'money'],
-            ], $projectRows, ['Total', null, null, null, null, null, null, null, null, null, Amount::fromCents($projectCents)])
-            ->save();
+        $previousBinder = Cell::getValueBinder();
 
-        return response()
-            ->download($path, 'fund-report-'.now()->format('Y-m-d').'.xlsx', [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            ])
-            ->deleteFileAfterSend();
+        try {
+            return Excel::download(new ReportExport(
+                $summaryRows,
+                $projectRows,
+                ['Total', null, null, null, null, null, null, null, null, null, $projectCount, Amount::fromCents($allocatedCents)],
+                ['Total', null, null, null, null, null, null, null, null, null, Amount::fromCents($projectCents)],
+            ), 'fund-report-'.now()->format('Y-m-d').'.xlsx');
+        } finally {
+            Cell::setValueBinder($previousBinder);
+        }
     }
 
     /**
