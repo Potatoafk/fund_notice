@@ -9,6 +9,7 @@ import {
     Layers,
     LayoutGrid,
     MapPin,
+    Printer,
     ReceiptText,
     Users,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ import { index as adminLocationsIndex } from '@/routes/admin/locations';
 import { index as adminReleasesIndex } from '@/routes/admin/releases';
 import { index as adminUsersIndex } from '@/routes/admin/users';
 import { index as allocatedReleasesIndex } from '@/routes/allocated-releases';
+import { index as nadaiIndex } from '@/routes/nadai';
 import { index as transactionsIndex } from '@/routes/receiving-transactions';
 import { show as releaseShow } from '@/routes/releases';
 import { types as lgsfTypes } from '@/routes/releases/lgsf';
@@ -83,6 +85,11 @@ export function AppSidebar() {
                       title: 'Reports',
                       href: reportsIndex(),
                       icon: ChartNoAxesCombined,
+                  },
+                  {
+                      title: 'Print NADAI',
+                      href: nadaiIndex(),
+                      icon: Printer,
                   },
               ]
             : []),

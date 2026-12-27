@@ -9,6 +9,8 @@ use Database\Seeders\MunicipalitySeeder;
 use Database\Seeders\ProvinceSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -89,6 +91,82 @@ test('location links migration preserves existing unassigned records', function 
         ->and($barangay->fresh()->municipality_id)->toBeNull();
 });
 
+test('official name migration backfills matching workbook entries without guessing or overwriting', function () {
+    $migration = require database_path('migrations/2026_12_22_031425_add_official_name_parts_to_locations.php');
+    $migration->down();
+
+    $provinceLevel = AllocationLevel::factory()->create(['name' => 'Province']);
+    $municipalityLevel = AllocationLevel::factory()->create(['name' => 'Municipality']);
+    $barangayLevel = AllocationLevel::factory()->create(['name' => 'Barangay']);
+    $province = Province::factory()->create([
+        'allocation_level_id' => $provinceLevel->id,
+        'province_name' => 'Leyte',
+        'governor_name' => 'CARLOS JERICHO L. PETILLA',
+    ]);
+    $municipality = Municipality::factory()->create([
+        'allocation_level_id' => $municipalityLevel->id,
+        'province_id' => $province->id,
+        'municipality_name' => 'LEYTE',
+        'mayor_name' => 'JED C. GRANADOS',
+    ]);
+    $barangay = Barangay::factory()->create([
+        'allocation_level_id' => $barangayLevel->id,
+        'municipality_id' => $municipality->id,
+        'barangay_name' => 'Baco',
+        'chairman_name' => 'EDGAR V. DELA ROSA',
+    ]);
+    $placeholder = Barangay::factory()->create([
+        'allocation_level_id' => $barangayLevel->id,
+        'municipality_id' => $municipality->id,
+        'barangay_name' => 'Palarao',
+        'chairman_name' => 'THE BARANGAY CHAIRPERSON',
+    ]);
+    $changed = Barangay::factory()->create([
+        'allocation_level_id' => $barangayLevel->id,
+        'municipality_id' => $municipality->id,
+        'barangay_name' => 'Bachao',
+        'chairman_name' => 'Different Official',
+    ]);
+
+    Log::spy();
+    $migration->up();
+
+    expect($province->fresh()->official_first_name)->toBe('CARLOS JERICHO')
+        ->and($province->fresh()->official_middle_initial)->toBe('L.')
+        ->and($province->fresh()->official_last_name)->toBe('PETILLA')
+        ->and($municipality->fresh()->official_last_name)->toBe('GRANADOS')
+        ->and($barangay->fresh()->official_first_name)->toBe('EDGAR')
+        ->and($barangay->fresh()->official_last_name)->toBe('DELA ROSA')
+        ->and($placeholder->fresh()->official_first_name)->toBeNull()
+        ->and($placeholder->fresh()->official_name)->toBe('THE BARANGAY CHAIRPERSON')
+        ->and($changed->fresh()->official_first_name)->toBeNull()
+        ->and($changed->fresh()->official_name)->toBe('Different Official');
+    Log::shouldHaveReceived('warning')->once()->with(
+        'Some location official names were not split because the source was incomplete or did not match.',
+        ['table' => 'barangays', 'count' => 2],
+    );
+    expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'Cannot remove populated official name fields.');
+});
+
+test('structured official names remain consistent and reject incomplete or legacy-only edits', function () {
+    $province = Province::factory()->create([
+        'official_first_name' => 'Ana Maria',
+        'official_middle_initial' => 'B.',
+        'official_last_name' => 'De la Cruz',
+        'official_suffix' => null,
+    ]);
+
+    $province->update(['official_suffix' => 'Jr.']);
+
+    expect($province->fresh()->official_name)->toBe('Ana Maria B. De la Cruz Jr.')
+        ->and($province->fresh()->governor_name)->toBe('Ana Maria B. De la Cruz Jr.');
+    expect(fn () => $province->update(['governor_name' => 'Different Official']))
+        ->toThrow(ValidationException::class);
+    expect(fn () => Province::factory()->create(['official_first_name' => 'Incomplete']))
+        ->toThrow(ValidationException::class);
+    expect($province->fresh()->official_name)->toBe('Ana Maria B. De la Cruz Jr.');
+});
+
 test('province seeder creates the eastern visayas provinces', function () {
     $this->seed([
         AllocationLevelSeeder::class,
@@ -106,7 +184,7 @@ test('province seeder creates the eastern visayas provinces', function () {
         ]);
 
     expect(Province::where('province_name', 'Biliran')->firstOrFail()->governor_name)
-        ->toBe('Rogelio Espina');
+        ->toBe('Rogelio J. Espina');
     expect(Province::query()->count())->toBe(6);
 });
 

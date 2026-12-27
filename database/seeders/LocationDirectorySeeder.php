@@ -10,6 +10,8 @@ use App\Models\Municipality;
 use App\Models\Province;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use RuntimeException;
 use SplFileObject;
 
@@ -38,20 +40,22 @@ class LocationDirectorySeeder extends Seeder
             $file->setFlags(SplFileObject::READ_CSV | SplFileObject::SKIP_EMPTY);
             $file->setCsvControl(',', '"', '');
             $header = $file->fgetcsv();
-            if ($header !== ['level', 'province', 'municipality', 'barangay', 'official', 'bank', 'branch']) {
+            if ($header !== ['level', 'province', 'municipality', 'barangay', 'official', 'bank', 'branch', 'official_last_name', 'official_first_name', 'official_middle_initial', 'official_suffix']) {
                 throw new RuntimeException('Invalid location directory CSV header.');
             }
 
             $seen = [];
+            $skippedNames = 0;
+            $incompleteNames = 0;
             while (! $file->eof()) {
                 $row = $file->fgetcsv();
                 if ($row === false || $row === [null]) {
                     continue;
                 }
-                if (count($row) !== 7 || in_array(null, $row, true)) {
+                if (count($row) !== 11 || in_array(null, $row, true)) {
                     throw new RuntimeException('Invalid location directory CSV row '.$file->key().'.');
                 }
-                [$level, $provinceName, $municipalityName, $barangayName, $official, $bankName, $branchName] = $row;
+                [$level, $provinceName, $municipalityName, $barangayName, $official, $bankName, $branchName, $lastName, $firstName, $middleInitial, $suffix] = $row;
                 if (! $provinceName || ! $official || ! $bankName || ! $branchName) {
                     throw new RuntimeException('Missing required location directory data on row '.$file->key().'.');
                 }
@@ -91,7 +95,35 @@ class LocationDirectorySeeder extends Seeder
                     throw new RuntimeException("Duplicate location in directory: {$locationKey}");
                 }
                 $seen[$locationKey] = true;
-                $location->fill([$officialField => $official, 'bank_branch_id' => $branch->id])->save();
+                $location->fill(['bank_branch_id' => $branch->id]);
+                $currentOfficial = $location->getAttribute($officialField);
+                if ($location->exists && filled($currentOfficial) && $this->key($currentOfficial) !== $this->key($official)) {
+                    $skippedNames++;
+                } else {
+                    $parts = [
+                        'official_last_name' => $lastName !== '' ? $lastName : null,
+                        'official_first_name' => $firstName !== '' ? $firstName : null,
+                        'official_middle_initial' => $middleInitial !== '' ? $middleInitial : null,
+                        'official_suffix' => $suffix !== '' ? $suffix : null,
+                    ];
+                    if ($firstName === '' || $lastName === '') {
+                        $parts = array_fill_keys(array_keys($parts), null);
+                        $parts[$officialField] = $official;
+                        $incompleteNames++;
+                    }
+                    $location->fill($parts);
+                    if (blank($currentOfficial) || $location->isDirty(array_keys($parts))) {
+                        $location->setAttribute($officialField, $official);
+                    }
+                }
+                $location->save();
+            }
+
+            if ($skippedNames > 0 || $incompleteNames > 0) {
+                Log::warning('Some location official names were preserved without structured name fields.', [
+                    'different_existing_names' => $skippedNames,
+                    'incomplete_source_names' => $incompleteNames,
+                ]);
             }
         });
     }
@@ -119,6 +151,6 @@ class LocationDirectorySeeder extends Seeder
 
     private function key(string $value): string
     {
-        return mb_strtolower(trim($value));
+        return mb_strtolower(Str::squish($value));
     }
 }

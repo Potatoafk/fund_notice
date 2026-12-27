@@ -16,20 +16,23 @@ class ProvinceSeeder extends Seeder
         $provinceLevel = AllocationLevel::firstOrCreate(['name' => 'Province']);
 
         $provinces = [
-            'Biliran' => 'Rogelio Espina',
-            'Eastern Samar' => 'Ralph Vincent Evardone',
-            'Leyte' => 'Carlos Jericho Petilla',
-            'Northern Samar' => 'Harris Christopher Ongchuan',
-            'Southern Leyte' => 'Damian Mercado',
-            'Samar' => 'Sharee Ann Tan',
+            'Biliran' => ['Rogelio', 'J.', 'Espina'],
+            'Eastern Samar' => ['Ralph Vincent', 'M.', 'Evardone'],
+            'Leyte' => ['Carlos Jericho', 'L.', 'Petilla'],
+            'Northern Samar' => ['Harris Christopher', 'M.', 'Ongchuan'],
+            'Southern Leyte' => ['Damian', 'G.', 'Mercado'],
+            'Samar' => ['Sharee Ann', 'T.', 'Tan'],
         ];
 
-        foreach ($provinces as $provinceName => $governorName) {
-            Province::updateOrCreate(
+        foreach ($provinces as $provinceName => [$firstName, $middleInitial, $lastName]) {
+            Province::firstOrCreate(
                 ['province_name' => $provinceName],
                 [
                     'allocation_level_id' => $provinceLevel->id,
-                    'governor_name' => $governorName,
+                    'governor_name' => implode(' ', [$firstName, $middleInitial, $lastName]),
+                    'official_first_name' => $firstName,
+                    'official_middle_initial' => $middleInitial,
+                    'official_last_name' => $lastName,
                 ],
             );
         }

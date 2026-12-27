@@ -22,21 +22,25 @@ class AllottedPlace extends Model
         return ['amount' => 'decimal:2'];
     }
 
+    /** @return BelongsTo<FundAllocation, $this> */
     public function fundAllocation(): BelongsTo
     {
         return $this->belongsTo(FundAllocation::class);
     }
 
+    /** @return BelongsTo<Province, $this> */
     public function province(): BelongsTo
     {
         return $this->belongsTo(Province::class);
     }
 
+    /** @return BelongsTo<Municipality, $this> */
     public function municipality(): BelongsTo
     {
         return $this->belongsTo(Municipality::class);
     }
 
+    /** @return BelongsTo<Barangay, $this> */
     public function barangay(): BelongsTo
     {
         return $this->belongsTo(Barangay::class);

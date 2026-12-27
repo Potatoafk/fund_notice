@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AllocatedReleaseController;
+use App\Http\Controllers\NadaiController;
 use App\Http\Controllers\ReceivingTransactionController;
 use App\Http\Controllers\ReleaseController;
 use App\Http\Controllers\ReportController;
@@ -58,6 +59,8 @@ Route::middleware(['auth:web'])->group(function () {
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::post('reports/export', [ReportController::class, 'export'])->name('reports.export');
     Route::get('reports/{receivingTransaction}', [ReportController::class, 'show'])->name('reports.show');
+    Route::get('nadai', [NadaiController::class, 'index'])->name('nadai.index');
+    Route::post('nadai/print', [NadaiController::class, 'print'])->name('nadai.print');
 });
 
 Route::middleware(['auth:admin'])->group(function () {

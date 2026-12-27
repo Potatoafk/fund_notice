@@ -43,16 +43,19 @@ class ReceivingTransaction extends Model
         return ! in_array($this->release->release_name, ['NTA', 'PGF', 'SSNT'], true);
     }
 
+    /** @return BelongsTo<FundNumber, $this> */
     public function fundNumber(): BelongsTo
     {
         return $this->belongsTo(FundNumber::class);
     }
 
+    /** @return BelongsTo<Release, $this> */
     public function release(): BelongsTo
     {
         return $this->belongsTo(Release::class);
     }
 
+    /** @return BelongsTo<ReleaseType, $this> */
     public function releaseType(): BelongsTo
     {
         return $this->belongsTo(ReleaseType::class);

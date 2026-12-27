@@ -47,6 +47,7 @@ class FundAllocation extends Model
         ];
     }
 
+    /** @return BelongsTo<ReceivingTransaction, $this> */
     public function receivingTransaction(): BelongsTo
     {
         return $this->belongsTo(ReceivingTransaction::class);
